@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 import { TextCursorInput } from "lucide-react";
-import { ontleedInvulzin, volledigeZin } from "@/lib/invulzin";
+import { ontleedInvulzin, volledigeZin } from "./invulzin";
 import type { SpelerProps, AfdrukProps, Werkvorm } from "../soorten";
 
 export const fillblank: Werkvorm<"fillblank"> = {

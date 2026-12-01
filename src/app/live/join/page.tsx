@@ -5,9 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { opslag, apparaatId } from "@/lib/opslag";
 import { LiveSessie } from "@/lib/types";
-import { WedstrijdToestel } from "@/components/wedstrijd/WedstrijdToestel";
+import { WedstrijdToestel } from "@/werkvormen/quiz/wedstrijd/WedstrijdToestel";
 import { BordToestel } from "@/components/bord/BordToestel";
-import { TekenenToestel } from "@/components/tekenen/TekenenToestel";
+import { TekenenToestel } from "@/werkvormen/tekenen/klas/TekenenToestel";
 
 /*
  * De cursist: pincode intypen (of via de QR-code al ingevuld), de vraag zien zodra de

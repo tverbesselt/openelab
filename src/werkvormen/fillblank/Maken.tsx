@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { gatenVan, heeftGat, ontleedInvulzin } from "@/lib/invulzin";
+import { gatenVan, heeftGat, ontleedInvulzin } from "./invulzin";
 import type { FillBlankItem } from "@/lib/types";
 import { Veld, Foutmelding } from "@/components/maken/Velden";
 import { InleesKnop } from "@/components/maken/InleesKnop";

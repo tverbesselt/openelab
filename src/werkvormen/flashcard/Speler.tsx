@@ -1,6 +1,6 @@
 "use client";
 
-import { FlashcardPlayer } from "@/components/players/FlashcardPlayer";
+import { FlashcardPlayer } from "./FlashcardPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening, onBeoordeeld }: SpelerProps<"flashcard">) {

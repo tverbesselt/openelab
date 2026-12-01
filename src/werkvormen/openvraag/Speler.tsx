@@ -1,6 +1,6 @@
 "use client";
 
-import { OpenVraagPlayer } from "@/components/players/OpenVraagPlayer";
+import { OpenVraagPlayer } from "./OpenVraagPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening }: SpelerProps<"openvraag">) {

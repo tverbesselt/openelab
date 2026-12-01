@@ -20,7 +20,7 @@ export const tekenen: Werkvorm<"tekenen"> = {
   maken: {
     titel: "Teken uit je geheugen",
     uitleg: "Een logo, vlag of bord tekenen zoals je het je herinnert; daarna het origineel",
-    Vorm: dynamic(() => import("@/components/maken/TekenenVorm").then((m) => m.TekenenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.TekenenVorm)),
   },
   klassikaal: { parameter: "tekenen" },
   Speler: dynamic<SpelerProps<"tekenen">>(() => import("./Speler")),

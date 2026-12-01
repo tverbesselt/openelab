@@ -1,6 +1,6 @@
 "use client";
 
-import { WordTrainerPlayer } from "@/components/players/WordTrainerPlayer";
+import { WordTrainerPlayer } from "./WordTrainerPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening, onBeoordeeld }: SpelerProps<"wordtrainer">) {

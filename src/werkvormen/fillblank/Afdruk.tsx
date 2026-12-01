@@ -1,4 +1,4 @@
-import { ontleedInvulzin } from "@/lib/invulzin";
+import { ontleedInvulzin } from "./invulzin";
 import { Lijn } from "../gedeeld/afdruk";
 import type { AfdrukProps } from "../soorten";
 

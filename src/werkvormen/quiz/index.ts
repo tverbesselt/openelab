@@ -22,7 +22,7 @@ export const quiz: Werkvorm<"quiz"> = {
   maken: {
     titel: "Eenvoudige quiz",
     uitleg: "Meerkeuze met uitleg bij elk antwoord, eventueel met foto, filmpje of audio",
-    Vorm: dynamic(() => import("@/components/maken/QuizVorm").then((m) => m.QuizVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.QuizVorm)),
   },
   // Klassikaal heet de quiz een Quizwedstrijd, met een eigen schakelaar in Beheer.
   klassikaal: { parameter: "wedstrijd", functie: "wedstrijd" },

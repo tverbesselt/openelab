@@ -16,7 +16,7 @@ export const exitticket: Werkvorm<"exitticket"> = {
   maken: {
     titel: "Exit ticket",
     uitleg: "Een paar korte vragen, met standaardvragen om uit te kiezen",
-    Vorm: dynamic(() => import("@/components/maken/ExitTicketVorm").then((m) => m.ExitTicketVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.ExitTicketVorm)),
   },
   Speler: dynamic<SpelerProps<"exitticket">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"exitticket">>(() => import("./Afdruk")),

@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { ClassroomTimer } from "@/components/tools/ClassroomTimer";
-import { StudentRandomizer } from "@/components/tools/StudentRandomizer";
-import { GroupGenerator } from "@/components/tools/GroupGenerator";
+import { ClassroomTimer } from "@/werkvormen/timer/ClassroomTimer";
+import { StudentRandomizer } from "@/werkvormen/randomizer/StudentRandomizer";
+import { GroupGenerator } from "@/werkvormen/groupmaker/GroupGenerator";
 import { AudioNaarTekst } from "@/components/tools/AudioNaarTekst";
 import { KLASTOOLS } from "@/lib/labels";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { maakRonde, toonAntwoord } from "@/lib/rekenen";
+import { maakRonde, toonAntwoord } from "./logica";
 import { Lijn } from "../gedeeld/afdruk";
 import type { AfdrukProps } from "../soorten";
 

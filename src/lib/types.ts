@@ -189,7 +189,7 @@ export interface Rekenopdracht {
 /**
  * Eén slot in een escaperoom: een opdracht, en het antwoord dat het slot opent. Dat
  * antwoord is een woord, een getal of een code; het wordt nagekeken zoals een quizvraag
- * waarbij je het antwoord intypt (zie src/lib/escaperoom.ts).
+ * waarbij je het antwoord intypt (zie src/werkvormen/escaperoom/logica.ts).
  */
 export interface Slot {
   id: string;

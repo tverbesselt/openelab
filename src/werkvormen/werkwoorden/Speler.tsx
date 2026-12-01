@@ -1,6 +1,6 @@
 "use client";
 
-import { WerkwoordPlayer } from "@/components/players/WerkwoordPlayer";
+import { WerkwoordPlayer } from "./WerkwoordPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening }: SpelerProps<"werkwoorden">) {

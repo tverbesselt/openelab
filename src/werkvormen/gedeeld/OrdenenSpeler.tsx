@@ -1,6 +1,6 @@
 "use client";
 
-import { OrdenenPlayer } from "@/components/players/OrdenenPlayer";
+import { OrdenenPlayer } from "./OrdenenPlayer";
 import type { SpelerProps } from "../soorten";
 
 /** Zinnen bouwen en stappen op volgorde: dezelfde speler, een andere weergave. */

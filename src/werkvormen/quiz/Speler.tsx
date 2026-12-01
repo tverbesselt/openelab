@@ -1,6 +1,6 @@
 "use client";
 
-import { QuizPlayer } from "@/components/players/QuizPlayer";
+import { QuizPlayer } from "./QuizPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening, onQuizKlaar }: SpelerProps<"quiz">) {

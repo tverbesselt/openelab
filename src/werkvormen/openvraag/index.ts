@@ -22,7 +22,7 @@ export const openvraag: Werkvorm<"openvraag"> = {
   maken: {
     titel: "Open vraag",
     uitleg: "In eigen woorden, met jouw modelantwoord ernaast",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.OpenVraagVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.OpenVraagVorm)),
   },
   Speler: dynamic<SpelerProps<"openvraag">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"openvraag">>(() => import("./Afdruk")),

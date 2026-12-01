@@ -17,8 +17,8 @@ export interface ProjectieProps {
  * livepagina zelf.
  */
 const PROJECTIES: Partial<Record<LiveType, ComponentType<ProjectieProps>>> = {
-  poll: dynamic<ProjectieProps>(() => import("./PollProjectie")),
-  wordcloud: dynamic<ProjectieProps>(() => import("./WoordwolkProjectie")),
+  poll: dynamic<ProjectieProps>(() => import("@/werkvormen/poll/PollProjectie")),
+  wordcloud: dynamic<ProjectieProps>(() => import("@/werkvormen/wordcloud/WoordwolkProjectie")),
   snellevraag: dynamic<ProjectieProps>(() => import("./SnelleVraagProjectie")),
   begripsmeter: dynamic<ProjectieProps>(() => import("./BegripsmeterProjectie")),
 };

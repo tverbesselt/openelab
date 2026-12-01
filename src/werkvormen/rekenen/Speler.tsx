@@ -1,6 +1,6 @@
 "use client";
 
-import { RekenPlayer } from "@/components/players/RekenPlayer";
+import { RekenPlayer } from "./RekenPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening }: SpelerProps<"rekenen">) {

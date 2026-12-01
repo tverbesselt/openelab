@@ -1,6 +1,6 @@
 "use client";
 
-import { FillBlankPlayer } from "@/components/players/FillBlankPlayer";
+import { FillBlankPlayer } from "./FillBlankPlayer";
 import type { SpelerProps } from "../soorten";
 
 export default function Speler({ oefening }: SpelerProps<"fillblank">) {

@@ -16,7 +16,7 @@ import {
   verkleinAfbeelding,
 } from "@/lib/media";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { VraagMedia } from "@/components/players/VraagMedia";
+import { VraagMedia } from "@/werkvormen/gedeeld/VraagMedia";
 import { VrijBeeldZoeker } from "./VrijBeeldZoeker";
 import type { VrijBeeld } from "@/lib/beeldbank";
 

@@ -23,7 +23,7 @@ export const zinbouwen: Werkvorm<"zinbouwen"> = {
   maken: {
     titel: "Zinnen bouwen",
     uitleg: "De woorden staan door elkaar",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.ZinbouwenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.ZinbouwenVorm)),
   },
   Speler: dynamic<SpelerProps<"zinbouwen">>(() => import("../gedeeld/OrdenenSpeler")),
   Afdruk: dynamic<AfdrukProps<"zinbouwen">>(() => import("../gedeeld/OrdenenAfdruk")),

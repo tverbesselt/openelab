@@ -18,7 +18,7 @@ export const rekenen: Werkvorm<"rekenen"> = {
   maken: {
     titel: "Rekenen",
     uitleg: "Elke ronde nieuwe getallen, jij typt niets",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.RekenenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.RekenenVorm)),
   },
   Speler: dynamic<SpelerProps<"rekenen">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"rekenen">>(() => import("./Afdruk")),

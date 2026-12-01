@@ -23,7 +23,7 @@ export const volgorde: Werkvorm<"volgorde"> = {
   maken: {
     titel: "Stappen op volgorde",
     uitleg: "Een procedure in de juiste volgorde zetten",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.VolgordeVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.VolgordeVorm)),
   },
   Speler: dynamic<SpelerProps<"volgorde">>(() => import("../gedeeld/OrdenenSpeler")),
   Afdruk: dynamic<AfdrukProps<"volgorde">>(() => import("../gedeeld/OrdenenAfdruk")),

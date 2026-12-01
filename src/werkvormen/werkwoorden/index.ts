@@ -27,7 +27,7 @@ export const werkwoorden: Werkvorm<"werkwoorden"> = {
   maken: {
     titel: "Werkwoorden",
     uitleg: "Vervoegingen door elkaar inoefenen",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.WerkwoordenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.WerkwoordenVorm)),
   },
   Speler: dynamic<SpelerProps<"werkwoorden">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"werkwoorden">>(() => import("./Afdruk")),

@@ -23,7 +23,7 @@ export const sorteren: Werkvorm<"sorteren"> = {
   maken: {
     titel: "Sorteren",
     uitleg: "Items verdelen over twee tot vier bakjes",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.SorterenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.SorterenVorm)),
   },
   Speler: dynamic<SpelerProps<"sorteren">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"sorteren">>(() => import("./Afdruk")),

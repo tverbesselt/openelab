@@ -27,7 +27,7 @@ export const escaperoom: Werkvorm<"escaperoom"> = {
   maken: {
     titel: "Escaperoom",
     uitleg: "Sloten die opengaan met het juiste antwoord, om samen op te lossen",
-    Vorm: dynamic(() => import("@/components/maken/EscaperoomVorm").then((m) => m.EscaperoomVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.EscaperoomVorm)),
   },
   Speler: dynamic<SpelerProps<"escaperoom">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"escaperoom">>(() => import("./Afdruk")),

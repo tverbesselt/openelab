@@ -19,7 +19,7 @@ export const lezen: Werkvorm<"lezen"> = {
   maken: {
     titel: "Lezen met vragen",
     uitleg: "Een tekst met de vragen ernaast",
-    Vorm: dynamic(() => import("@/components/maken/NieuweVormen").then((m) => m.LezenVorm)),
+    Vorm: dynamic(() => import("./Maken").then((m) => m.LezenVorm)),
   },
   Speler: dynamic<SpelerProps<"lezen">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"lezen">>(() => import("../quiz/VragenAfdruk")),

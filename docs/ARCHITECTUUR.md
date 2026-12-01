@@ -25,6 +25,8 @@ Elke werkvorm heeft een eigen map onder `src/werkvormen/<type>/` met:
 - `index.ts`: metadata (label, icoon, lesfase, samenvatting, klassikale start), verwijzing naar de maakvorm, speler, afdrukweergave en voorbeeldmateriaal.
 - Schermen worden lui geladen via `next/dynamic` zodat de startbundel licht blijft.
 - `src/werkvormen/register.ts` bundelt alle werkvormen op één plek.
+- Alles van één werkvorm staat in haar map: de speler, het maakformulier (`Maken.tsx`), het werkblad en de eigen logica. De quizwedstrijd staat in `quiz/wedstrijd/`, de tekensessie in de klas in `tekenen/klas/`. Wat meerdere werkvormen delen, staat in `gedeeld/`.
+- ESLint bewaakt de lagen: `src/lib` importeert geen schermen en van de werkvormen alleen het register; een werkvorm of onderdeel importeert niets uit een pagina.
 
 `Exercise` in `src/lib/types.ts` is een discriminated union (`OefeningVan<T>`), zodat TypeScript per werkvorm exact controleert welke inhoudsvelden bestaan.
 

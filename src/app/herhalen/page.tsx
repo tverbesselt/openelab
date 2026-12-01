@@ -14,7 +14,7 @@ import {
   volgendeBeurt,
   type Zelfoordeel,
 } from "@/lib/herhalen";
-import { FlashcardPlayer } from "@/components/players/FlashcardPlayer";
+import { FlashcardPlayer } from "@/werkvormen/flashcard/FlashcardPlayer";
 import { Studietip } from "@/components/Studietip";
 import { FunctiePoort } from "@/components/FunctiePoort";
 
