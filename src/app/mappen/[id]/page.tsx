@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -22,6 +22,7 @@ import {
   Search,
 } from "lucide-react";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
+import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Lesmap } from "@/lib/types";
 import {
@@ -41,6 +42,14 @@ import { Studietip } from "@/components/Studietip";
 import { SubmapVeld } from "@/components/OrgMapVerkenner";
 import { GeenVerbinding, Melding } from "@/components/Melding";
 
+/** De map en wat erin zit, samen opgehaald. */
+interface MapMetInhoud {
+  map: Lesmap | null;
+  inhoudPerId: Record<string, Exercise>;
+}
+
+const GEEN_INHOUD: MapMetInhoud["inhoudPerId"] = {};
+
 export default function MapPagina() {
   const params = useParams();
   const router = useRouter();
@@ -49,12 +58,19 @@ export default function MapPagina() {
 
   // De map zelf en haar inhoud haal je op id op: zo werkt de code van een map ook voor
   // cursisten, en ook voor privé materiaal dat erin zit.
-  const [map, setMap] = useState<Lesmap | null>(null);
-  const [inhoudPerId, setInhoudPerId] = useState<Record<string, Exercise>>({});
-  const [geladen, setGeladen] = useState(false);
+  const geladen = useGegevens<MapMetInhoud>(`map:${id}`, async () => {
+    const gevonden = await opslag.map(id);
+    if (!gevonden) return { map: null, inhoudPerId: {} };
+    const items = await Promise.all(gevonden.exerciseIds.map((exId) => opslag.oefening(exId)));
+    const perId: MapMetInhoud["inhoudPerId"] = {};
+    for (const ex of items) if (ex) perId[ex.id] = ex;
+    return { map: gevonden, inhoudPerId: perId };
+  });
+  const map = geladen.data?.map ?? null;
+  const inhoudPerId = geladen.data?.inhoudPerId ?? GEEN_INHOUD;
+  const { zet: zetGeladen } = geladen;
+  const setMap = (nieuw: Lesmap) => zetGeladen({ map: nieuw, inhoudPerId });
   const [fout, setFout] = useState("");
-  /** De map zelf raakte niet geladen: dat is iets anders dan een map die niet bestaat. */
-  const [laadFout, setLaadFout] = useState(false);
   const [delenOpen, setDelenOpen] = useState(false);
   const [voegToe, setVoegToe] = useState(false);
   const [wijzigNaam, setWijzigNaam] = useState<string | null>(null);
@@ -67,31 +83,6 @@ export default function MapPagina() {
   // Materiaal om toe te voegen, en de andere mappen om naar te verplaatsen.
   const { oefeningen, mappen, orgMappen, setOrgMappen, setMappen } = useMateriaal();
   const [verplaatsMap, setVerplaatsMap] = useState(false);
-
-  useEffect(() => {
-    let actief = true;
-    (async () => {
-      try {
-        const gevonden = await opslag.map(id);
-        if (!actief) return;
-        setMap(gevonden);
-        if (gevonden) {
-          const items = await Promise.all(gevonden.exerciseIds.map((exId) => opslag.oefening(exId)));
-          if (!actief) return;
-          const perId: Record<string, Exercise> = {};
-          for (const ex of items) if (ex) perId[ex.id] = ex;
-          setInhoudPerId(perId);
-        }
-      } catch {
-        if (actief) setLaadFout(true);
-      } finally {
-        if (actief) setGeladen(true);
-      }
-    })();
-    return () => {
-      actief = false;
-    };
-  }, [id]);
 
   const isOrgMap = !!map?.organisatie;
   // Een persoonlijke map beheert haar eigenaar; een organisatiemap elke beheerder.
@@ -226,13 +217,12 @@ export default function MapPagina() {
     if (!map) return;
     try {
       await opslag.wijzigMap(map.id, verandering);
-      setMap({ ...map, ...verandering });
+      const perId = { ...inhoudPerId };
       if (verandering.exerciseIds) {
         // Nieuw toegevoegde oefeningen kennen we al uit het eigen materiaal.
-        const perId = { ...inhoudPerId };
         for (const ex of oefeningen) if (verandering.exerciseIds.includes(ex.id)) perId[ex.id] = ex;
-        setInhoudPerId(perId);
       }
+      zetGeladen({ map: { ...map, ...verandering }, inhoudPerId: perId });
       // Ook de lijsten elders (mappenpagina, keuzelijsten) kennen de nieuwe naam meteen.
       const gewijzigd = { ...map, ...verandering };
       zetSoortMappen((isOrgMap ? orgMappen : mappen).map((m) => (m.id === map.id ? gewijzigd : m)));
@@ -284,9 +274,9 @@ export default function MapPagina() {
     }
   };
 
-  if (!geladen) return <div className="h-64" aria-hidden />;
+  if (geladen.laden) return <div className="h-64" aria-hidden />;
 
-  if (laadFout) return <GeenVerbinding terug={{ href: "/mappen", label: "Naar mijn mappen" }} />;
+  if (geladen.fout) return <GeenVerbinding terug={{ href: "/mappen", label: "Naar mijn mappen" }} />;
 
   if (!map) {
     return (

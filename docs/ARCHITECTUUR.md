@@ -49,6 +49,8 @@ Vandaag bestaan er twee adapters:
 
 Juist door deze 6-functies-adapter is het relatief eenvoudig om in de toekomst een zelf-gehoste adapter (SQLite/SSE of PocketBase) toe te voegen zonder de rest van de app aan te passen. Zie [docs/ZELF_HOSTEN_ONDERZOEK.md](ZELF_HOSTEN_ONDERZOEK.md).
 
+Pagina's halen gegevens op met `useGegevens(sleutel, haal)` uit `src/lib/gegevens.ts`, of met de hooks die erop bouwen in `src/lib/opslag/index.ts` (`useMateriaal`, `useHerhalingen`, `useOefening`). Dat geeft elke pagina dezelfde laad- en fouttoestand en een geheugen per tabblad: dezelfde vraag gaat één keer de deur uit. Na een minuut, of zodra de app iets wegschreef dat de sleutel raakt, haalt de volgende pagina het opnieuw op. Afmelden wist het geheugen.
+
 ## 3. Beveiliging en identiteit
 
 - **Client:** `src/lib/auth/AuthProvider.tsx` en `src/lib/auth/account.ts` bepalen de rol (`leraar` of `cursist`) op basis van `instellingen/app.toegang` en `beheerders/{email}`.

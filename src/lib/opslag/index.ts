@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { firebaseConfigured, getDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Herhaling, Lesmap } from "@/lib/types";
@@ -9,6 +9,7 @@ import { maakFirestoreDatabank } from "./firestore";
 import { maakOpslag } from "./opslag";
 import type { Opslag } from "./types";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { useGegevens, verouder } from "@/lib/gegevens";
 
 export type { Opslag, CodeDoel } from "./types";
 export { generateShortCode, nieuwePincode } from "@/lib/codes";
@@ -19,7 +20,7 @@ export { generateShortCode, nieuwePincode } from "@/lib/codes";
  * met voorbeeldmateriaal erbij. De opslag zelf is in beide gevallen dezelfde (opslag.ts);
  * alleen de databank eronder verschilt.
  */
-export const opslag: Opslag = maakOpslag(
+const kaleOpslag: Opslag = maakOpslag(
   firebaseConfigured
     ? maakFirestoreDatabank(getDb)
     : maakLokaleDatabank(
@@ -27,6 +28,42 @@ export const opslag: Opslag = maakOpslag(
         () => import("@/lib/mockData").then((m) => m.voorbeeldmateriaal())
       )
 );
+
+/**
+ * Wat er in het geheugen van useGegevens niet meer klopt nadat de app iets wegschreef. De
+ * volgende pagina die erom vraagt, haalt het dan opnieuw op (zie lib/gegevens.ts).
+ */
+const VEROUDERT: Partial<Record<keyof Opslag, string[]>> = {
+  maakOefeningen: ["overzicht:"],
+  wijzigOefening: ["overzicht:", "oefening:"],
+  vervangOefening: ["overzicht:", "oefening:", "map:"],
+  herstelVorigeVersie: ["overzicht:", "oefening:", "map:"],
+  verwijderOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
+  herstelOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
+  wisOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
+  maakMap: ["mappen:", "orgmappen:"],
+  wijzigMap: ["mappen:", "orgmappen:", "map:"],
+  verplaatsMap: ["mappen:", "orgmappen:", "map:"],
+  verwijderMap: ["mappen:", "orgmappen:", "map:"],
+  verplaatsOefening: ["mappen:", "orgmappen:", "map:"],
+  bewaarHerhaling: ["herhalingen:"],
+  startSessie: ["sessies:"],
+  wijzigSessie: ["sessies:"],
+  wisSessie: ["sessies:"],
+};
+
+export const opslag: Opslag = new Proxy(kaleOpslag, {
+  get(doel, naam) {
+    const methode = doel[naam as keyof Opslag];
+    const sleutels = VEROUDERT[naam as keyof Opslag];
+    if (!sleutels || typeof methode !== "function") return methode;
+    return async (...argumenten: unknown[]) => {
+      const uit = await (methode as (...a: unknown[]) => Promise<unknown>).apply(doel, argumenten);
+      sleutels.forEach(verouder);
+      return uit;
+    };
+  },
+});
 
 /** Is het materiaal gedeeld over toestellen, of zit het alleen in deze browser? */
 export const opslagGedeeld = firebaseConfigured;
@@ -50,61 +87,63 @@ export function apparaatId(): string {
   return id;
 }
 
+const LAADFOUT = "We konden je materiaal niet laden. Kijk je verbinding na en probeer opnieuw.";
+const GEEN: never[] = [];
+
+/** Wie er kijkt, en de sleutel waaronder zijn gegevens in het geheugen staan. */
+function useKijker() {
+  const { status, gebruiker } = useAuth();
+  const id = gebruiker?.id;
+  const naam = gebruiker?.naam;
+  const isLeraar = gebruiker?.rol === "leraar";
+  return {
+    /** Nog niet bekend wie er kijkt: dan wacht elke vraag. */
+    wacht: status === "laden",
+    kijker: naam ? { id, naam } : null,
+    wie: id ?? "niemand",
+    isLeraar,
+  };
+}
+
 /**
  * Het materiaal dat de aangemelde persoon mag zien, plus zijn eigen mappen en, voor een
  * leraar, de mappen van de organisatie. Wacht tot de aanmelding bekend is, anders zou een
  * leraar eerst een lege bibliotheek zien.
  */
 export function useMateriaal() {
-  const { status, gebruiker } = useAuth();
+  const { wacht, kijker, wie, isLeraar } = useKijker();
   const { isAan } = useInstellingen();
-  const [oefeningen, setOefeningen] = useState<Exercise[]>([]);
-  const [mappen, setMappen] = useState<Lesmap[]>([]);
-  const [orgMappen, setOrgMappen] = useState<Lesmap[]>([]);
-  const [laden, setLaden] = useState(true);
-  const [fout, setFout] = useState<string | null>(null);
 
-  const kijkerId = gebruiker?.id;
-  const kijkerNaam = gebruiker?.naam;
-  const kijkerIsLeraar = gebruiker?.rol === "leraar";
+  const overzicht = useGegevens<Exercise[]>(wacht ? null : `overzicht:${wie}`, () =>
+    opslag.zichtbareOefeningen(kijker)
+  );
+  const eigen = useGegevens<Lesmap[]>(wacht ? null : `mappen:${wie}`, () => opslag.eigenMappen(kijker));
+  // Cursisten mogen de lijst niet opvragen; zij krijgen een map via haar code.
+  const organisatie = useGegevens<Lesmap[]>(wacht ? null : `orgmappen:${isLeraar ? wie : "niemand"}`, () =>
+    isLeraar ? opslag.organisatieMappen() : Promise.resolve([])
+  );
 
-  const vernieuw = useCallback(async () => {
-    const kijker = kijkerNaam ? { id: kijkerId, naam: kijkerNaam } : null;
-    try {
-      const [o, m, org] = await Promise.all([
-        opslag.zichtbareOefeningen(kijker),
-        opslag.eigenMappen(kijker),
-        // Cursisten mogen de lijst niet opvragen; zij krijgen een map via haar code.
-        kijkerIsLeraar ? opslag.organisatieMappen() : Promise.resolve([]),
-      ]);
-      setOefeningen(o);
-      setMappen(m);
-      setOrgMappen(org);
-      setFout(null);
-    } catch (e) {
-      console.error("Materiaal laden mislukt", e);
-      setFout("We konden je materiaal niet laden. Kijk je verbinding na en probeer opnieuw.");
-    } finally {
-      setLaden(false);
-    }
-  }, [kijkerId, kijkerNaam, kijkerIsLeraar]);
-
-  useEffect(() => {
-    if (status === "laden") return;
-    vernieuw();
-  }, [status, vernieuw]);
+  const oefeningen = overzicht.data ?? GEEN;
+  // Werkvormen die de beheerder uitzette, blijven bewaard maar verschijnen nergens.
+  const zichtbaar = useMemo(() => oefeningen.filter((ex) => isAan(ex.type)), [oefeningen, isAan]);
+  const { vernieuw: vernieuwOverzicht } = overzicht;
+  const { vernieuw: vernieuwEigen } = eigen;
+  const { vernieuw: vernieuwOrganisatie } = organisatie;
+  const vernieuw = useCallback(
+    () => Promise.all([vernieuwOverzicht(), vernieuwEigen(), vernieuwOrganisatie()]).then(() => {}),
+    [vernieuwOverzicht, vernieuwEigen, vernieuwOrganisatie]
+  );
 
   return {
-    // Werkvormen die de beheerder uitzette, blijven bewaard maar verschijnen nergens.
-    oefeningen: oefeningen.filter((ex) => isAan(ex.type)),
-    mappen,
-    orgMappen,
-    laden: status === "laden" || laden,
-    fout,
+    oefeningen: zichtbaar,
+    mappen: eigen.data ?? GEEN,
+    orgMappen: organisatie.data ?? GEEN,
+    laden: overzicht.laden || eigen.laden || organisatie.laden,
+    fout: overzicht.fout || eigen.fout || organisatie.fout ? LAADFOUT : null,
     vernieuw,
-    setOefeningen,
-    setMappen,
-    setOrgMappen,
+    setOefeningen: overzicht.zet,
+    setMappen: eigen.zet,
+    setOrgMappen: organisatie.zet,
   };
 }
 
@@ -113,32 +152,16 @@ export function useMateriaal() {
  * account is er niets om aan vast te knopen, en oefenen blijft ook dan gewoon werken.
  */
 export function useHerhalingen() {
-  const { status, gebruiker } = useAuth();
-  const [herhalingen, setHerhalingen] = useState<Herhaling[]>([]);
-  const [laden, setLaden] = useState(true);
+  const { wacht, kijker, wie } = useKijker();
+  const id = kijker?.id;
+  const planning = useGegevens<Herhaling[]>(wacht ? null : `herhalingen:${wie}`, () =>
+    id ? opslag.herhalingen(id) : Promise.resolve([])
+  );
+  // Lukt het ophalen niet, dan is er gewoon niets te herhalen; oefenen gaat door.
+  return { herhalingen: planning.data ?? GEEN, laden: planning.laden, vernieuw: planning.vernieuw };
+}
 
-  const gebruikerId = gebruiker?.id;
-
-  const vernieuw = useCallback(async () => {
-    if (!gebruikerId) {
-      setHerhalingen([]);
-      setLaden(false);
-      return;
-    }
-    try {
-      setHerhalingen(await opslag.herhalingen(gebruikerId));
-    } catch (e) {
-      console.error("Herhalingen laden mislukt", e);
-      setHerhalingen([]);
-    } finally {
-      setLaden(false);
-    }
-  }, [gebruikerId]);
-
-  useEffect(() => {
-    if (status === "laden") return;
-    vernieuw();
-  }, [status, vernieuw]);
-
-  return { herhalingen, laden: status === "laden" || laden, vernieuw };
+/** Eén oefening op haar id: undefined zolang ze laadt, null als ze niet bestaat. */
+export function useOefening(id: string) {
+  return useGegevens<Exercise | null>(`oefening:${id}`, () => opslag.oefening(id));
 }

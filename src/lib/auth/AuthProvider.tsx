@@ -25,7 +25,8 @@ import {
   type Rol,
 } from "@/lib/auth/account";
 import { isBeheerderAccount } from "@/lib/auth/beheerder";
-import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { vergeetAlles } from "@/lib/gegevens";
 
 const DEMO_SLEUTEL = "openelab_demo_rol";
 
@@ -185,6 +186,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const afmelden = useCallback(async () => {
     localStorage.removeItem(DEMO_SLEUTEL);
     setDemo(false);
+    // Wat deze persoon ophaalde, blijft niet in het geheugen van dit toestel hangen.
+    vergeetAlles();
     setGebruiker(null);
     setStatus("afgemeld");
     await firebaseAfmelden().catch(() => {});

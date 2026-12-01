@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { opslag } from "@/lib/opslag";
 import { PRULLENBAK_DAGEN } from "@/lib/opslag/opslag";
-import { useOpgehaald } from "@/lib/opgehaald";
+import { useGegevens } from "@/lib/gegevens";
 import type { OefeningKort } from "@/lib/types";
 import { WERKVORMEN, isEigenMateriaal, type Eigenaar } from "@/lib/labels";
 
@@ -30,7 +30,7 @@ export function Prullenbak({
   /** Er staat weer iets in de bibliotheek: de pagina eromheen haalt haar lijst opnieuw op. */
   onTeruggezet?: () => void;
 }) {
-  const { data, laden, fout, zet } = useOpgehaald<OefeningKort[]>(
+  const { data, laden, fout, zet } = useGegevens<OefeningKort[]>(
     `prullenbak:${kijker.id ?? kijker.naam}:${isBeheerder}`,
     () => opslag.prullenbak(kijker, isBeheerder)
   );

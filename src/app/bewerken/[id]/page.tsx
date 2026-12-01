@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, type ComponentType } from "react";
+import React, { useState, type ComponentType } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, History } from "lucide-react";
-import { opslag, useMateriaal } from "@/lib/opslag";
-import { useOpgehaald } from "@/lib/opgehaald";
+import { opslag, useMateriaal, useOefening } from "@/lib/opslag";
+import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { STANDAARD_TAAL } from "@/lib/spraak";
@@ -44,24 +44,10 @@ export default function BewerkPagina() {
   const id = useParams().id as string;
   const { status, isLeraar, isBeheerder, gebruiker } = useAuth();
   const { isAan } = useInstellingen();
-  const [oefening, setOefening] = useState<Exercise | null>(null);
-  const [laden, setLaden] = useState(true);
-  const [laadFout, setLaadFout] = useState(false);
-
-  useEffect(() => {
-    let actief = true;
-    opslag
-      .oefening(id)
-      .then((gevonden) => actief && setOefening(gevonden))
-      .catch(() => actief && setLaadFout(true))
-      .finally(() => actief && setLaden(false));
-    return () => {
-      actief = false;
-    };
-  }, [id]);
+  const { data: oefening, laden, fout: laadFout } = useOefening(id);
   const { oefeningen } = useMateriaal();
   const magBeheren = !!oefening && magMateriaalBeheren(oefening, gebruiker, isBeheerder);
-  const vorige = useOpgehaald<VorigeVersie | null>(magBeheren ? `oefening:${id}:vorige` : null, () =>
+  const vorige = useGegevens<VorigeVersie | null>(magBeheren ? `oefening:${id}:vorige` : null, () =>
     opslag.vorigeVersie(id)
   );
   // Leeg zolang de leraar niets wijzigt: dan geldt wat er nu bij de oefening staat.
@@ -80,6 +66,7 @@ export default function BewerkPagina() {
     return <LeraarPoort uitleg="Materiaal aanpassen kan met een leraaraccount." />;
   }
 
+  // Voor het laden: na het bewaren haalt de app de oefening opnieuw op.
   if (bewaard) return <Bewaard oefening={bewaard} />;
 
   if (laden) return <div className="h-64" aria-hidden />;

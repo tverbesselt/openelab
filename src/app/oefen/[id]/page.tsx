@@ -12,9 +12,9 @@ import {
   Presentation,
   Pencil,
 } from "lucide-react";
-import { opslag } from "@/lib/opslag";
+import { opslag, useOefening } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Herhaling } from "@/lib/types";
+import { Herhaling } from "@/lib/types";
 import { WERKVORMEN, inhoudSamenvatting, isKlassikaal, magMateriaalBeheren } from "@/lib/labels";
 import { kanAanpassen, klassikaleStart } from "@/werkvormen/register";
 import { plan, sleutel, datumInWoorden, type Zelfoordeel } from "@/lib/herhalen";
@@ -33,27 +33,11 @@ export default function OefenPage() {
   const { gebruiker, isLeraar, isBeheerder } = useAuth();
   const { isAan } = useInstellingen();
 
-  const [exercise, setExercise] = useState<Exercise | null>(null);
-  const [toestand, setToestand] = useState<"laden" | "klaar" | "niet-gevonden" | "fout">("laden");
+  const { data: exercise, laden, fout } = useOefening(id);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [volgendeKeer, setVolgendeKeer] = useState<string | null>(null);
   // De speler alleen op het scherm: rustiger oefenen, of groot op het digibord.
   const volScherm = useVolledigScherm();
-
-  useEffect(() => {
-    let actief = true;
-    opslag
-      .oefening(id)
-      .then((gevonden) => {
-        if (!actief) return;
-        setExercise(gevonden);
-        setToestand(gevonden ? "klaar" : "niet-gevonden");
-      })
-      .catch(() => actief && setToestand("fout"));
-    return () => {
-      actief = false;
-    };
-  }, [id]);
 
   /*
    * De herhaalplanning van deze persoon, één keer opgehaald. Elk zelfoordeel werkt ze
@@ -96,11 +80,11 @@ export default function OefenPage() {
     [id]
   );
 
-  if (toestand === "laden") {
+  if (laden) {
     return <div className="h-64" aria-hidden />;
   }
 
-  if (toestand === "fout") return <GeenVerbinding />;
+  if (fout) return <GeenVerbinding />;
 
   if (!exercise) {
     return (

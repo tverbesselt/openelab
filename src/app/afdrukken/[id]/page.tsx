@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
-import { opslag } from "@/lib/opslag";
-import { Exercise } from "@/lib/types";
+import { useOefening } from "@/lib/opslag";
 import { WERKVORMEN } from "@/lib/labels";
 import { WerkvormAfdruk } from "@/werkvormen/Weergave";
 import { Lijn } from "@/werkvormen/gedeeld/afdruk";
@@ -30,25 +29,14 @@ function AfdrukkenPaginaInhoud() {
   const params = useParams();
   const id = params.id as string;
 
-  const [oefening, setOefening] = useState<Exercise | null>(null);
-  const [toestand, setToestand] = useState<"laden" | "klaar" | "weg" | "fout">("laden");
+  const { data: oefening, laden, fout } = useOefening(id);
   const [metAntwoorden, setMetAntwoorden] = useState(false);
   // Een leeg notitieblad met de titel van deze oefening als lesonderwerp.
   const [cornell, setCornell] = useState(false);
 
-  useEffect(() => {
-    opslag
-      .oefening(id)
-      .then((gevonden) => {
-        setOefening(gevonden);
-        setToestand(gevonden ? "klaar" : "weg");
-      })
-      .catch(() => setToestand("fout"));
-  }, [id]);
+  if (laden) return <div className="h-64" aria-hidden />;
 
-  if (toestand === "laden") return <div className="h-64" aria-hidden />;
-
-  if (toestand === "fout") return <GeenVerbinding terug={{ href: "/bibliotheek", label: "Naar de bibliotheek" }} />;
+  if (fout) return <GeenVerbinding terug={{ href: "/bibliotheek", label: "Naar de bibliotheek" }} />;
 
   if (!oefening) {
     return (

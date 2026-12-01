@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { BarChart3, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { opslag, opslagGedeeld, useMateriaal } from "@/lib/opslag";
-import { useOpgehaald } from "@/lib/opgehaald";
+import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import type { Beheerder } from "@/lib/types";
 import { WERKVORMEN } from "@/lib/labels";
@@ -44,7 +44,7 @@ function Kaart({
  */
 export function Beheerders() {
   const { gebruiker } = useAuth();
-  const { data, laden, fout, zet } = useOpgehaald<Beheerder[]>("beheerders:", () => opslag.beheerders());
+  const { data, laden, fout, zet } = useGegevens<Beheerder[]>("beheerders:", () => opslag.beheerders());
   const [adres, setAdres] = useState("");
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ soort: "ok" | "fout"; tekst: string } | null>(null);

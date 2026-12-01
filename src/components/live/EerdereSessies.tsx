@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Download, Eye, Trash2 } from "lucide-react";
 import { opslag } from "@/lib/opslag";
-import { useOpgehaald } from "@/lib/opgehaald";
+import { useGegevens } from "@/lib/gegevens";
 import { bestandsnaam, datumTijd, downloadCsv } from "@/lib/csv";
 import type { LiveSessie, LiveType, WedstrijdSpeler } from "@/lib/types";
 
@@ -44,7 +44,7 @@ export function EerdereSessies({
   /** Toon het bord van deze sessie opnieuw. */
   onOpen: (sessie: LiveSessie) => void;
 }) {
-  const { data, zet } = useOpgehaald<LiveSessie[]>(`sessies:${hostId}`, () => opslag.eigenSessies(hostId));
+  const { data, zet } = useGegevens<LiveSessie[]>(`sessies:${hostId}`, () => opslag.eigenSessies(hostId));
   const [fout, setFout] = useState("");
   const [alles, setAlles] = useState(false);
 
