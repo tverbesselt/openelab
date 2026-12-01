@@ -15,6 +15,7 @@ import type {
   WedstrijdSpeler,
 } from "@/lib/types";
 import { vulInhoudAan } from "@/lib/oefeningInhoud";
+import type { Schrijfwerk } from "@/lib/schrijven";
 import type { Databank, Document, Schrijfactie, Waar } from "./databank";
 import type { Opslag, CodeDoel } from "./types";
 
@@ -28,6 +29,7 @@ import type { Opslag, CodeDoel } from "./types";
  *   overzicht/{id}                  dezelfde oefening zonder inhoud, voor de lijsten van leraren
  *   oefeningen/{id}/inzendingen/{id} exit tickets, alleen leesbaar voor de maker
  *   oefeningen/{id}/resultaten/{id} anonieme quizresultaten, alleen voor de maker
+ *   oefeningen/{id}/schrijfwerk/{apparaat}  schrijfopdracht: tekst en logboek, alleen voor de maker
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
  *   beheerders/{e-mail}             wie mee beheert (Beheer > Beheerders)
@@ -113,6 +115,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     await Promise.all([
       wisAllesAlsHetMag(`${pad}/inzendingen`),
       wisAllesAlsHetMag(`${pad}/resultaten`),
+      wisAllesAlsHetMag(`${pad}/schrijfwerk`),
       wisAllesAlsHetMag(`${pad}/versies`),
     ]);
     const acties: Schrijfactie[] = [
@@ -518,6 +521,28 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
 
     async wisInzendingen(oefeningId) {
       await wisAlles(`${OEFENINGEN}/${oefeningId}/inzendingen`);
+    },
+
+    /* Schrijfopdracht */
+
+    async bewaarSchrijfwerk(oefeningId, werk) {
+      const { id, ...data } = werk;
+      await db.schrijf({ soort: "zet", pad: `${OEFENINGEN}/${oefeningId}/schrijfwerk/${id}`, data });
+    },
+
+    async schrijfwerk(oefeningId) {
+      const lijst = await db.lijst<Omit<Schrijfwerk, "id">>(`${OEFENINGEN}/${oefeningId}/schrijfwerk`);
+      return lijst
+        .map(({ id, data }): Schrijfwerk => ({ ...data, id }))
+        .sort((a, b) => b.bewaardOp.localeCompare(a.bewaardOp));
+    },
+
+    async verwijderSchrijfwerk(oefeningId, id) {
+      await db.schrijf({ soort: "wis", pad: `${OEFENINGEN}/${oefeningId}/schrijfwerk/${id}` });
+    },
+
+    async wisSchrijfwerk(oefeningId) {
+      await wisAlles(`${OEFENINGEN}/${oefeningId}/schrijfwerk`);
     },
 
     /* Quizresultaten */

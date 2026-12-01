@@ -20,7 +20,7 @@ describe("het register", () => {
     for (const [sleutel, werkvorm] of Object.entries(WERKVORMEN)) {
       expect(werkvorm.id).toBe(sleutel);
     }
-    expect(WERKVORM_LIJST).toHaveLength(20);
+    expect(WERKVORM_LIJST).toHaveLength(21);
   });
 
   it("geeft elke werkvorm voor cursisten een speler en een werkblad", () => {
@@ -47,7 +47,7 @@ describe("het register", () => {
           "rekenen",
         ],
       ],
-      ["check", ["quiz", "lezen", "openvraag", "escaperoom"]],
+      ["check", ["quiz", "lezen", "openvraag", "escaperoom", "schrijven"]],
       ["reflect", ["exitticket"]],
     ]);
   });
@@ -55,7 +55,7 @@ describe("het register", () => {
   it("houdt de groepen in Beheer zoals ze waren", () => {
     const groep = (id: string) => FUNCTIEGROEPEN.find((g) => g.id === id)?.functies;
     expect(groep("inoefenen")).toEqual(LESFASES[1].werkvormen);
-    expect(groep("controleren")).toEqual(["quiz", "lezen", "openvraag", "escaperoom", "exitticket"]);
+    expect(groep("controleren")).toEqual(["quiz", "lezen", "openvraag", "escaperoom", "schrijven", "exitticket"]);
     expect(groep("activeren")).toEqual(["poll", "wordcloud", "tekenen"]);
     expect(groep("klastools")).toEqual(["timer", "randomizer", "groupmaker", "opfrissen", "digibord"]);
   });
@@ -76,6 +76,7 @@ describe("het register", () => {
       "lezen",
       "openvraag",
       "escaperoom",
+      "schrijven",
       "exitticket",
     ]);
   });
@@ -83,8 +84,8 @@ describe("het register", () => {
 
 describe("het voorbeeldmateriaal", () => {
   it("komt uit de mappen van de werkvormen en dekt elk oefeningstype", () => {
-    expect(INITIAL_EXERCISES).toHaveLength(17);
-    expect(new Set(INITIAL_EXERCISES.map((ex) => ex.id)).size).toBe(17);
+    expect(INITIAL_EXERCISES).toHaveLength(18);
+    expect(new Set(INITIAL_EXERCISES.map((ex) => ex.id)).size).toBe(18);
     const types = new Set(INITIAL_EXERCISES.map((ex) => ex.type));
     const oefeningTypes = WERKVORM_LIJST.filter((w) => w.lesfase !== "facilitate").map((w) => w.id);
     for (const type of oefeningTypes) {
@@ -109,7 +110,7 @@ describe("het voorbeeldmateriaal", () => {
 
   it("zet voor de demo ook de codes en de maker klaar", async () => {
     const zaad = await voorbeeldmateriaal();
-    expect(Object.keys(zaad.oefeningen)).toHaveLength(17);
+    expect(Object.keys(zaad.oefeningen)).toHaveLength(18);
     expect(zaad.codes.NT2SET).toMatchObject({ soort: "map", doelId: "set-nt2-pakket" });
     for (const ex of INITIAL_EXERCISES) {
       expect(zaad.codes[ex.shareCode.toUpperCase()], ex.id).toMatchObject({ soort: "oefening", doelId: ex.id });
@@ -159,7 +160,7 @@ describe("de keuzes op de maakpagina", () => {
   it("houdt de groepen en hun volgorde", () => {
     expect(KEUZES.map((groep) => [groep.titel, groep.vormen.map((v) => v.id)])).toEqual([
       ["Inoefenen", ["begrippen", "fillblank", "zinbouwen", "volgorde", "sorteren", "werkwoorden", "rekenen"]],
-      ["Begrip controleren", ["quiz", "lezen", "openvraag", "escaperoom"]],
+      ["Begrip controleren", ["quiz", "lezen", "openvraag", "escaperoom", "schrijven"]],
       ["Afsluiten en reflecteren", ["exitticket"]],
       ["Klassikaal op het digibord", ["poll", "wordcloud", "tekenen"]],
     ]);

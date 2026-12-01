@@ -170,6 +170,40 @@ describe("materiaal", () => {
     expect(await opslag.quizresultaten("a")).toEqual([]);
   });
 
+  it("bewaart schrijfwerk per toestel en wist het mee met de oefening", async () => {
+    const werk = (id: string, tekst: string, bewaardOp: string) => ({
+      id,
+      naam: "Amira",
+      tekst,
+      log: "[]",
+      begonnenOp: "2026-12-01T09:00:00.000Z",
+      bewaardOp,
+      ingediend: false,
+      afgekapt: false,
+    });
+    await opslag.maakOefeningen([oefening("a")]);
+    await opslag.bewaarSchrijfwerk("a", werk("t1", "eerste", "2026-12-01T09:01:00.000Z"));
+    await opslag.bewaarSchrijfwerk("a", werk("t2", "ander toestel", "2026-12-01T09:02:00.000Z"));
+    await opslag.bewaarSchrijfwerk("a", werk("t1", "eerste, verder", "2026-12-01T09:03:00.000Z"));
+
+    const lijst = await opslag.schrijfwerk("a");
+    expect(lijst.map((w) => [w.id, w.tekst])).toEqual([
+      ["t1", "eerste, verder"],
+      ["t2", "ander toestel"],
+    ]);
+
+    await opslag.verwijderSchrijfwerk("a", "t2");
+    expect((await opslag.schrijfwerk("a")).map((w) => w.id)).toEqual(["t1"]);
+
+    await opslag.wisOefening("a");
+    expect(await opslag.schrijfwerk("a")).toEqual([]);
+
+    await opslag.maakOefeningen([oefening("b")]);
+    await opslag.bewaarSchrijfwerk("b", werk("t1", "x", "2026-12-01T09:01:00.000Z"));
+    await opslag.wisSchrijfwerk("b");
+    expect(await opslag.schrijfwerk("b")).toEqual([]);
+  });
+
   it("houdt de lijst van beheerders bij, op adres in kleine letters", async () => {
     await opslag.voegBeheerderToe(" Jan.Janssens@voorbeeld.school ", "sofie@voorbeeld.school");
     expect(await opslag.beheerders()).toMatchObject([

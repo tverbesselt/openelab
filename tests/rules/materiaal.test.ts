@@ -485,3 +485,58 @@ describe("al de rest", () => {
     await assertFails(getDoc(doc(db(omgeving, "leraar"), "gebruikers", "x")));
   });
 });
+
+describe("schrijfopdracht", () => {
+  const werk = (extra: Record<string, unknown> = {}) => ({
+    naam: "Amira",
+    tekst: "Mijn tekst",
+    log: "[]",
+    begonnenOp: NU,
+    bewaardOp: NU,
+    ingediend: false,
+    afgekapt: false,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await metRegelsUit(omgeving, async (d) => {
+      await setDoc(doc(d, "oefeningen", "s1"), oefening({ type: "schrijven", content: {} }));
+      await setDoc(doc(d, "oefeningen", "q1"), oefening());
+    });
+  });
+
+  it("een cursist bewaart en werkt bij, maar leest niets terug", async () => {
+    const d = db(omgeving, "anoniem");
+    await assertSucceeds(setDoc(doc(d, "oefeningen/s1/schrijfwerk", "toestel-1"), werk()));
+    await assertSucceeds(
+      setDoc(doc(d, "oefeningen/s1/schrijfwerk", "toestel-1"), werk({ tekst: "Mijn tekst, verder", ingediend: true }))
+    );
+    await assertFails(getDoc(doc(d, "oefeningen/s1/schrijfwerk", "toestel-1")));
+    await assertFails(getDocs(collection(d, "oefeningen/s1/schrijfwerk")));
+    await assertFails(deleteDoc(doc(d, "oefeningen/s1/schrijfwerk", "toestel-1")));
+  });
+
+  it("alleen wie de oefening beheert leest en wist het werk", async () => {
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "oefeningen/s1/schrijfwerk", "toestel-1"), werk()));
+    await assertFails(getDocs(collection(db(omgeving, "collega"), "oefeningen/s1/schrijfwerk")));
+    await assertFails(deleteDoc(doc(db(omgeving, "collega"), "oefeningen/s1/schrijfwerk", "toestel-1")));
+    await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), "oefeningen/s1/schrijfwerk")));
+    await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), "oefeningen/s1/schrijfwerk", "toestel-1")));
+  });
+
+  it("weigert werk met een verkeerde vorm, of bij een andere werkvorm", async () => {
+    const d = db(omgeving, "anoniem");
+    const pad = "oefeningen/s1/schrijfwerk";
+    await assertFails(setDoc(doc(d, pad, "a"), werk({ punten: 10 })));
+    await assertFails(setDoc(doc(d, pad, "b"), werk({ naam: "" })));
+    await assertFails(setDoc(doc(d, pad, "c"), werk({ naam: "x".repeat(41) })));
+    await assertFails(setDoc(doc(d, pad, "d"), werk({ tekst: "x".repeat(50001) })));
+    await assertFails(setDoc(doc(d, pad, "e"), werk({ ingediend: "ja" })));
+    const { afgekapt: _weg, ...zonder } = werk();
+    void _weg;
+    await assertFails(setDoc(doc(d, pad, "f"), zonder));
+    await assertFails(setDoc(doc(d, pad, "x".repeat(65)), werk()));
+    await assertFails(setDoc(doc(d, "oefeningen/q1/schrijfwerk", "g"), werk()));
+    await assertFails(setDoc(doc(d, "oefeningen/bestaat-niet/schrijfwerk", "h"), werk()));
+  });
+});

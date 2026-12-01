@@ -14,6 +14,7 @@ import {
   WedstrijdAntwoord,
   WedstrijdSpeler,
 } from "@/lib/types";
+import type { Schrijfwerk } from "@/lib/schrijven";
 import type { Eigenaar } from "@/lib/labels";
 
 /** Waar een code van zes tekens naartoe leidt. */
@@ -156,6 +157,17 @@ export interface Opslag {
   inzendingen(oefeningId: string): Promise<Inzending[]>;
   /** Alle inzendingen wissen, bijvoorbeeld voor een nieuwe groep. */
   wisInzendingen(oefeningId: string): Promise<void>;
+
+  /* Schrijfopdracht: één werk per toestel, met het logboek van hoe het geschreven werd */
+
+  /** Bewaart het werk van dit toestel; een vorige versie wordt vervangen. */
+  bewaarSchrijfwerk(oefeningId: string, werk: Schrijfwerk): Promise<void>;
+  /** Alleen wie de oefening beheert: alle werken, laatst bewaarde eerst. */
+  schrijfwerk(oefeningId: string): Promise<Schrijfwerk[]>;
+  /** Het werk van één cursist wissen. */
+  verwijderSchrijfwerk(oefeningId: string, id: string): Promise<void>;
+  /** Alles wissen, bijvoorbeeld voor een nieuwe groep. */
+  wisSchrijfwerk(oefeningId: string): Promise<void>;
 
   /* Quizresultaten: geaggregeerd en anoniem, alleen voor de maker */
 

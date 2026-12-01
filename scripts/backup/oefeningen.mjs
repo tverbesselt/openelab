@@ -56,7 +56,7 @@ const overzicht = { project: PROJECT, databank: DATABANK, gemaakt: new Date().to
 for (const naam of ["oefeningen", "mappen", "codes"]) {
   overzicht.bestanden[naam] = bewaar(naam, await verzameling(naam));
 }
-for (const naam of ["inzendingen", "resultaten"]) {
+for (const naam of ["inzendingen", "resultaten", "schrijfwerk"]) {
   overzicht.bestanden[naam] = bewaar(naam, await onderOefeningen(naam));
 }
 fs.writeFileSync(path.join(doel, "overzicht.json"), JSON.stringify(overzicht, null, 2));

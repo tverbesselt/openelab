@@ -28,6 +28,7 @@ export type ExerciseType =
   | 'werkwoorden'
   | 'rekenen'
   | 'escaperoom'
+  | 'schrijven'
   | 'tekenen'
   | 'poll'
   | 'wordcloud'
@@ -253,6 +254,19 @@ export interface DidacticConfig {
 export type Zichtbaarheid = 'prive' | 'organisatie';
 
 /**
+ * Een schrijfopdracht: de cursist schrijft een tekst in de browser. Hoe die tekst tot stand
+ * kwam (getypt, geplakt, pauzes) ziet alleen wie de oefening beheert; zie src/lib/schrijven.ts.
+ */
+export interface Schrijfopdracht {
+  /** Wat de cursist moet schrijven. */
+  opdracht: string;
+  /** Afspraken erbij: lengte, opbouw, wat mag en niet mag. Mag leeg zijn. */
+  richtlijnen: string;
+  /** Richtgetal voor de lengte. 0 = geen. */
+  minWoorden: number;
+}
+
+/**
  * Wat er in `content` zit, per werkvorm. Elke werkvorm heeft alleen zijn eigen velden, en
  * die zijn verplicht: wie `content.questions` leest, moet eerst weten dat het een quiz of
  * een leestekst is. Oude documenten zonder een veld vult de opslaglaag aan bij het inlezen
@@ -274,6 +288,7 @@ export interface InhoudPerType {
   werkwoorden: { werkwoorden: WerkwoordItem[] };
   rekenen: { rekenopdracht: Rekenopdracht };
   escaperoom: { escaperoom: Escaperoom };
+  schrijven: { schrijfopdracht: Schrijfopdracht };
   tekenen: { tekenopdrachten: Tekenopdracht[] };
   poll: { pollQuestion: string; pollOptions: string[] };
   wordcloud: { wordCloudPrompt: string };

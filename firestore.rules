@@ -132,6 +132,29 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      // Schrijfopdracht: één werk per toestel, met de tekst en het logboek van hoe ze
+      // geschreven werd. De cursist bewaart tussendoor, dus bijwerken mag; teruglezen niet:
+      // het toestel houdt zelf een kopie bij. Alleen wie de oefening beheert leest en wist.
+      // Het id van het document is het willekeurige toestel-id: wie dat niet kent, kan het
+      // werk van een ander niet overschrijven.
+      match /schrijfwerk/{toestel} {
+        allow read, delete: if beheertOefening();
+        allow create, update: if toestel.size() <= 64
+          && maker().type == 'schrijven'
+          && request.resource.data.keys().hasOnly(
+               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt'])
+          && request.resource.data.keys().hasAll(
+               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt'])
+          && tekst(request.resource.data.naam, 40)
+          && request.resource.data.naam.size() >= 1
+          && tekst(request.resource.data.tekst, 50000)
+          && tekst(request.resource.data.log, 500000)
+          && tekst(request.resource.data.begonnenOp, 40)
+          && tekst(request.resource.data.bewaardOp, 40)
+          && request.resource.data.ingediend is bool
+          && request.resource.data.afgekapt is bool;
+      }
+
       // Quizresultaten: welke vragen fout gingen, zonder wie het was. Zo ziet de leraar
       // waar de klas struikelt, en blijft oefenen vrij van beoordeling.
       match /resultaten/{resultaatId} {

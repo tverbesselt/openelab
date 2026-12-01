@@ -18,6 +18,7 @@ import { quiz } from "./quiz";
 import { lezen } from "./lezen";
 import { openvraag } from "./openvraag";
 import { escaperoom } from "./escaperoom";
+import { schrijven } from "./schrijven";
 import { exitticket } from "./exitticket";
 import { timer } from "./timer";
 import { randomizer } from "./randomizer";
@@ -54,6 +55,7 @@ export const WERKVORMEN: { [T in ExerciseType]: Werkvorm<T> } = {
   lezen,
   openvraag,
   escaperoom,
+  schrijven,
   exitticket,
   timer,
   randomizer,

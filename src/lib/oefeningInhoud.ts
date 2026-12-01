@@ -24,6 +24,7 @@ const LEEG: { [T in ExerciseType]: () => InhoudPerType[T] } = {
   werkwoorden: () => ({ werkwoorden: [] }),
   rekenen: () => ({ rekenopdracht: { soort: "procent", aantal: 0 } }),
   escaperoom: () => ({ escaperoom: { sloten: [] } }),
+  schrijven: () => ({ schrijfopdracht: { opdracht: "", richtlijnen: "", minWoorden: 0 } }),
   tekenen: () => ({ tekenopdrachten: [] }),
   poll: () => ({ pollQuestion: "", pollOptions: [] }),
   wordcloud: () => ({ wordCloudPrompt: "" }),
