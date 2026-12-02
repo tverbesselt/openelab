@@ -1,5 +1,5 @@
 import type { LiveSessie } from "@/lib/types";
-import type { Databank, Document, Schrijfactie, Waar } from "./databank";
+import { zonderVerval, type Databank, type Document, type Schrijfactie, type Waar } from "./databank";
 import { BIJ_INSTUREN, magBordLezen } from "./lokaleRegels";
 
 /*
@@ -15,11 +15,13 @@ const EIGEN_EVENT = "openelab-opslag";
 // Versie 2: sinds het overzicht van oefeningen erbij kwam, zaait een oude demobrowser opnieuw.
 const GEZAAID = "openelab_db_gezaaid_2";
 
+const DAG = 24 * 60 * 60 * 1000;
+
 type Verzameling = Record<string, Record<string, unknown>>;
 
 /** Waar de demo haar gegevens bewaart en hoort dat er iets wijzigde. */
 export interface LokaleOmgeving {
-  opslagplaats: Pick<Storage, "getItem" | "setItem">;
+  opslagplaats: Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
   /** Het venster: daar komen de storage-events van andere tabbladen binnen. */
   bus: EventTarget;
 }
@@ -73,12 +75,40 @@ export function maakLokaleDatabank(
     }
   };
 
-  /** Zet bij het eerste gebruik het voorbeeldmateriaal klaar. */
+  /**
+   * Wat Firestore met zijn vervalbeleid doet: sessies waarvan de vervaldatum voorbij is,
+   * verdwijnen, met alles wat erbij hoort (antwoorden, spelers, kaartjes, tekeningen).
+   */
+  const ruimOp = (hier: LokaleOmgeving) => {
+    const nu = new Date().toISOString();
+    const sessies = haal("sessies");
+    const vervallen = Object.entries(sessies)
+      .filter(([, sessie]) => typeof sessie.vervalt === "string" && sessie.vervalt < nu)
+      .map(([code]) => code);
+    if (vervallen.length === 0) return;
+
+    for (const code of vervallen) delete sessies[code];
+    bewaar("sessies", sessies);
+
+    const sleutels: string[] = [];
+    for (let i = 0; i < hier.opslagplaats.length; i++) {
+      const sleutel = hier.opslagplaats.key(i);
+      if (sleutel) sleutels.push(sleutel);
+    }
+    for (const sleutel of sleutels) {
+      if (vervallen.some((code) => sleutel.startsWith(`${VOORVOEGSEL}sessies/${code}/`))) {
+        hier.opslagplaats.removeItem(sleutel);
+      }
+    }
+  };
+
+  /** Bij het eerste gebruik: opruimen wat vervallen is, en het voorbeeldmateriaal klaarzetten. */
   const zaai = (): Promise<void> => {
     const hier = omgeving();
-    if (!hier || !zaad) return Promise.resolve();
+    if (!hier) return Promise.resolve();
     klaar ??= (async () => {
-      if (hier.opslagplaats.getItem(GEZAAID)) return;
+      ruimOp(hier);
+      if (!zaad || hier.opslagplaats.getItem(GEZAAID)) return;
       for (const [verzameling, documenten] of Object.entries(await zaad())) {
         bewaar(verzameling, { ...documenten, ...haal(verzameling) });
       }
@@ -89,7 +119,7 @@ export function maakLokaleDatabank(
 
   const leesNu = <T>(pad: string): T | null => {
     const [verzameling, id] = splits(pad);
-    return (haal(verzameling)[id] as T | undefined) ?? null;
+    return zonderVerval((haal(verzameling)[id] as T | undefined) ?? null);
   };
 
   const lijstNu = <T>(verzameling: string, waar: Waar[] = []): Document<T>[] => {
@@ -99,7 +129,7 @@ export function maakLokaleDatabank(
     }
     return Object.entries(haal(verzameling))
       .filter(([, data]) => voldoet(data, waar))
-      .map(([id, data]) => ({ id, data: data as T }));
+      .map(([id, data]) => ({ id, data: zonderVerval(data as T) }));
   };
 
   /**
@@ -138,7 +168,9 @@ export function maakLokaleDatabank(
       return;
     }
     if (actie.soort === "zet" || actie.soort === "maak") {
-      documenten[id] = actie.data as Record<string, unknown>;
+      const data = { ...(actie.data as Record<string, unknown>) };
+      if (actie.vervaltNa) data.vervalt = new Date(Date.now() + actie.vervaltNa * DAG).toISOString();
+      documenten[id] = data;
       return;
     }
     const huidig = documenten[id];

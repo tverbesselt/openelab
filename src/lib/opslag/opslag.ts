@@ -34,7 +34,8 @@ import type { Opslag, CodeDoel } from "./types";
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
  *   beheerders/{e-mail}             wie mee beheert (Beheer > Beheerders)
  *   codes/{CODE}                    code van zes tekens -> oefening of map
- *   sessies/{pincode}               een live-sessie op het digibord
+ *   sessies/{pincode}               een live-sessie op het digibord; vervalt na 30 dagen,
+ *                                   met alles wat eronder staat
  *   sessies/{pincode}/antwoorden/{apparaat}  één antwoord per toestel
  *   sessies/{pincode}/spelers/{apparaat}     quizwedstrijd: bijnaam en punten
  *   sessies/{pincode}/quizantwoorden/{apparaat}_{vraag}  quizwedstrijd: één antwoord per vraag
@@ -63,6 +64,12 @@ const PER_KEER = 400;
 function isVerlopen(verwijderdOp: string, nu = Date.now()): boolean {
   return nu - new Date(verwijderdOp).getTime() > PRULLENBAK_DAGEN * 24 * 60 * 60 * 1000;
 }
+
+/**
+ * Hoe lang een live-sessie en wat cursisten erin instuurden, bewaard blijft. De regels
+ * aanvaarden geen latere vervaldatum dan 40 dagen.
+ */
+export const SESSIE_BEWAARDAGEN = 30;
 
 interface CodeDocument {
   soort: "oefening" | "map";
@@ -125,6 +132,17 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     if (bestaand?.shareCode) acties.push({ soort: "wis", pad: codePad(bestaand.shareCode) });
     await db.schrijf(...acties);
   };
+
+  /**
+   * Schrijven in een live-sessie: alles wat er nieuw in komt, krijgt een vervaldatum. Zo
+   * blijven antwoorden, bijnamen, kaartjes en tekeningen van cursisten niet voorgoed staan.
+   */
+  const inSessie = (...acties: Schrijfactie[]) =>
+    db.schrijf(
+      ...acties.map((actie) =>
+        actie.soort === "zet" || actie.soort === "maak" ? { ...actie, vervaltNa: SESSIE_BEWAARDAGEN } : actie
+      )
+    );
 
   return {
     /* Materiaal */
@@ -362,11 +380,11 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     /* Live in de klas */
 
     async startSessie(sessie) {
-      await db.schrijf({ soort: "zet", pad: `${SESSIES}/${sessie.code}`, data: sessie });
+      await inSessie({ soort: "zet", pad: `${SESSIES}/${sessie.code}`, data: sessie });
     },
 
     async wijzigSessie(code, wijziging) {
-      await db.schrijf({ soort: "wijzig", pad: `${SESSIES}/${code}`, data: wijziging });
+      await inSessie({ soort: "wijzig", pad: `${SESSIES}/${code}`, data: wijziging });
     },
 
     volgSessie(code, bij) {
@@ -399,7 +417,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     async stuurAntwoord(code, antwoord) {
       // Het toestel-id is de documentnaam: een tweede stem van hetzelfde toestel botst
       // op de regel "alleen aanmaken", en dat is precies de bedoeling.
-      await db.schrijf({
+      await inSessie({
         soort: "zet",
         pad: `${SESSIES}/${code}/antwoorden/${antwoord.apparaat}`,
         data: antwoord,
@@ -409,7 +427,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     /* Quizwedstrijd */
 
     async meldSpeler(code, speler) {
-      await db.schrijf({
+      await inSessie({
         soort: "maak",
         pad: `${SESSIES}/${code}/spelers/${speler.apparaat}`,
         data: speler,
@@ -427,7 +445,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     async werkSpelersBij(code, spelers) {
       // Eén beweging voor de hele klas. Firestore telt tot 500 schrijfacties per keer; een
       // klas zit daar ver onder.
-      await db.schrijf(
+      await inSessie(
         ...spelers.map(
           (speler): Schrijfactie => ({
             soort: "zet",
@@ -439,13 +457,13 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     },
 
     async verwijderSpeler(code, apparaat) {
-      await db.schrijf({ soort: "wis", pad: `${SESSIES}/${code}/spelers/${apparaat}` });
+      await inSessie({ soort: "wis", pad: `${SESSIES}/${code}/spelers/${apparaat}` });
     },
 
     async stuurWedstrijdAntwoord(code, antwoord) {
       // Toestel en vraag vormen samen de documentnaam: een tweede antwoord op dezelfde
       // vraag botst op de regel "alleen aanmaken".
-      await db.schrijf({
+      await inSessie({
         soort: "maak",
         pad: `${SESSIES}/${code}/quizantwoorden/${antwoord.apparaat}_${antwoord.vraagNr}`,
         data: antwoord,
@@ -463,7 +481,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     /* Whiteboard */
 
     async stuurBordItem(code, item) {
-      await db.schrijf({ soort: "maak", pad: `${SESSIES}/${code}/bord/${item.id}`, data: item });
+      await inSessie({ soort: "maak", pad: `${SESSIES}/${code}/bord/${item.id}`, data: item });
     },
 
     volgBord(code, alles, bij, bijFout) {
@@ -477,17 +495,17 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     },
 
     async wijzigBordItem(code, id, wijziging) {
-      await db.schrijf({ soort: "wijzig", pad: `${SESSIES}/${code}/bord/${id}`, data: wijziging });
+      await inSessie({ soort: "wijzig", pad: `${SESSIES}/${code}/bord/${id}`, data: wijziging });
     },
 
     async verwijderBordItem(code, id) {
-      await db.schrijf({ soort: "wis", pad: `${SESSIES}/${code}/bord/${id}` });
+      await inSessie({ soort: "wis", pad: `${SESSIES}/${code}/bord/${id}` });
     },
 
     /* Teken uit je geheugen */
 
     async stuurTekening(code, tekening) {
-      await db.schrijf({
+      await inSessie({
         soort: "maak",
         pad: `${SESSIES}/${code}/tekeningen/${tekening.id}`,
         data: tekening,
@@ -499,7 +517,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     },
 
     async verwijderTekening(code, id) {
-      await db.schrijf({ soort: "wis", pad: `${SESSIES}/${code}/tekeningen/${id}` });
+      await inSessie({ soort: "wis", pad: `${SESSIES}/${code}/tekeningen/${id}` });
     },
 
     /* Exit tickets */

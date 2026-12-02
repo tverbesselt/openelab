@@ -32,7 +32,7 @@ if (!PROJECT) {
   process.exit(1);
 }
 
-if (emulator) process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
+if (emulator) process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8089";
 initializeApp({ credential: applicationDefault(), projectId: PROJECT });
 const db = DATABANK === "(default)" ? getFirestore() : getFirestore(DATABANK);
 

@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { kortVan } from "@/lib/oefeningKort";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, Timestamp } from "firebase/firestore";
 import { maakOpslag } from "../../src/lib/opslag/opslag";
 import { maakFirestoreDatabank } from "../../src/lib/opslag/firestore";
 import type { Opslag } from "../../src/lib/opslag/types";
@@ -302,6 +302,25 @@ describe("live in de klas", () => {
     await metRegelsUit(omgeving, async (d) => {
       expect((await getDoc(doc(d, `sessies/${CODE}/bord/k1`))).exists()).toBe(false);
     });
+  });
+
+  it("een sessie en wat een toestel instuurt, krijgen een vervaldatum van dertig dagen", async () => {
+    await als("leraar").startSessie(eenSessie());
+    await als("anoniem").stuurAntwoord("123456", { apparaat: "t1", optie: 1, op: NU });
+
+    const dagen = async (pad: string) => {
+      let vervalt: Timestamp | undefined;
+      await metRegelsUit(omgeving, async (d) => {
+        vervalt = (await getDoc(doc(d, pad))).data()?.vervalt;
+      });
+      expect(vervalt).toBeInstanceOf(Timestamp);
+      return ((vervalt?.toMillis() ?? 0) - Date.now()) / (24 * 60 * 60 * 1000);
+    };
+    for (const pad of ["sessies/123456", "sessies/123456/antwoorden/t1"]) {
+      const over = await dagen(pad);
+      expect(over).toBeGreaterThan(29);
+      expect(over).toBeLessThan(31);
+    }
   });
 
   it("een stemming: het bord volgt, een toestel stemt één keer", async () => {

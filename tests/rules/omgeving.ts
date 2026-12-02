@@ -19,7 +19,7 @@ import {
   type RulesTestContext,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import type { Firestore } from "firebase/firestore";
+import { Timestamp, type Firestore } from "firebase/firestore";
 
 export { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 
@@ -105,6 +105,9 @@ export async function maakBeheerder(omgeving: RulesTestEnvironment): Promise<voi
 
 export const NU = "2026-10-09T10:00:00.000Z";
 
+/** De vervaldatum van wat bij een sessie hoort: over dertig dagen, zoals de app ze zet. */
+export const VERVALT = Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
 /** Een geldige oefening van de leraar, zoals de app ze wegschrijft. */
 export function oefening(extra: Record<string, unknown> = {}) {
   return {
@@ -152,6 +155,7 @@ export function sessie(extra: Record<string, unknown> = {}) {
     status: "actief",
     toonResultaten: false,
     gestartOp: NU,
+    vervalt: VERVALT,
     ...extra,
   };
 }

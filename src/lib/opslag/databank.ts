@@ -15,14 +15,34 @@ export interface Document<T> {
   data: T;
 }
 
+/**
+ * Een document dat vanzelf verdwijnt: zoveel dagen na het schrijven. Firestore ruimt het op
+ * met een vervalbeleid op het veld `vervalt` (firestore.indexes.json); de demomodus doet het
+ * zelf bij het opstarten. Bedoeld voor wat bij een live-sessie hoort.
+ */
+interface Vervalt {
+  vervaltNa?: number;
+}
+
+/**
+ * De vervaldatum is van de databank, niet van de app: wie een document leest, krijgt het
+ * zoals het geschreven werd, zonder dat veld.
+ */
+export function zonderVerval<T>(data: T): T {
+  if (!data || typeof data !== "object" || !("vervalt" in data)) return data;
+  const { vervalt: _weg, ...rest } = data as Record<string, unknown>;
+  void _weg;
+  return rest as T;
+}
+
 export type Schrijfactie =
   /** Zet het hele document, of het al bestond of niet. */
-  | { soort: "zet"; pad: string; data: object }
+  | ({ soort: "zet"; pad: string; data: object } & Vervalt)
   /**
    * Een nieuw document dat er nog niet mag staan, zoals een toestel dat meedoet of een
    * antwoord instuurt. Firestore laat de regels dat bewaken; de demomodus doet het zelf.
    */
-  | { soort: "maak"; pad: string; data: object }
+  | ({ soort: "maak"; pad: string; data: object } & Vervalt)
   /** Werk een bestaand document bij. */
   | {
       soort: "wijzig";

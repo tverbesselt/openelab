@@ -10,6 +10,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -17,7 +18,7 @@ import {
   type Firestore,
   type Query,
 } from "firebase/firestore";
-import type { Databank, Document, Schrijfactie, Waar } from "./databank";
+import { zonderVerval, type Databank, type Document, type Schrijfactie, type Waar } from "./databank";
 
 /*
  * De databank op Firestore. Dit bestand kent geen verzamelingen en geen oefeningen: het
@@ -28,6 +29,18 @@ import type { Databank, Document, Schrijfactie, Waar } from "./databank";
 /** Firestore weigert undefined; dit gooit lege velden weg zonder de rest te raken. */
 function schoon<T>(waarde: T): T {
   return JSON.parse(JSON.stringify(waarde)) as T;
+}
+
+const DAG = 24 * 60 * 60 * 1000;
+
+/**
+ * De gegevens van een nieuw of vervangen document. Met `vervaltNa` krijgt het een echte
+ * tijdstempel in `vervalt`: alleen daarop werkt het vervalbeleid van Firestore.
+ */
+function inhoud(actie: Extract<Schrijfactie, { soort: "zet" | "maak" }>): Record<string, unknown> {
+  const data = schoon(actie.data) as Record<string, unknown>;
+  if (actie.vervaltNa) data.vervalt = Timestamp.fromMillis(Date.now() + actie.vervaltNa * DAG);
+  return data;
 }
 
 /** De velden van een wijziging, met de bewerkingen die Firestore zelf uitvoert. */
@@ -55,13 +68,13 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
   return {
     async lees<T>(pad: string) {
       const snap = await getDoc(ref(pad));
-      return snap.exists() ? (snap.data() as T) : null;
+      return snap.exists() ? zonderVerval(snap.data() as T) : null;
     },
 
     async lijst<T>(verzameling: string, waar?: Waar[]) {
       const snap = await getDocs(vraag(verzameling, waar));
       const lijst: Document<T>[] = [];
-      snap.forEach((d) => lijst.push({ id: d.id, data: d.data() as T }));
+      snap.forEach((d) => lijst.push({ id: d.id, data: zonderVerval(d.data() as T) }));
       return lijst;
     },
 
@@ -70,7 +83,7 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
 
       if (acties.length === 1) {
         const [actie] = acties;
-        if (actie.soort === "zet" || actie.soort === "maak") await setDoc(ref(actie.pad), schoon(actie.data));
+        if (actie.soort === "zet" || actie.soort === "maak") await setDoc(ref(actie.pad), inhoud(actie));
         else if (actie.soort === "wijzig") await updateDoc(ref(actie.pad), wijziging(actie));
         else await deleteDoc(ref(actie.pad));
         return;
@@ -78,7 +91,7 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
 
       const batch = writeBatch(haalDb());
       for (const actie of acties) {
-        if (actie.soort === "zet" || actie.soort === "maak") batch.set(ref(actie.pad), schoon(actie.data));
+        if (actie.soort === "zet" || actie.soort === "maak") batch.set(ref(actie.pad), inhoud(actie));
         else if (actie.soort === "wijzig") batch.update(ref(actie.pad), wijziging(actie));
         else batch.delete(ref(actie.pad));
       }
@@ -88,7 +101,7 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
     volg<T>(pad: string, bij: (document: T | null) => void) {
       return onSnapshot(
         ref(pad),
-        (snap) => bij(snap.exists() ? (snap.data() as T) : null),
+        (snap) => bij(snap.exists() ? zonderVerval(snap.data() as T) : null),
         () => bij(null)
       );
     },
@@ -98,7 +111,7 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
         vraag(verzameling, waar),
         (snap) => {
           const lijst: T[] = [];
-          snap.forEach((d) => lijst.push(d.data() as T));
+          snap.forEach((d) => lijst.push(zonderVerval(d.data() as T)));
           bij(lijst);
         },
         (e) => {

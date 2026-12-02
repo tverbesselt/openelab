@@ -69,6 +69,15 @@ service cloud.firestore {
       return waarde is string && waarde.size() <= max;
     }
 
+    // Wat bij een live-sessie hoort, verdwijnt vanzelf: elk document draagt een
+    // vervaldatum, hoogstens 40 dagen ver. Firestore wist het document kort daarna
+    // (vervalbeleid op `vervalt`, zie firestore.indexes.json). Zonder vervaldatum komt er
+    // niets in een sessie: zo blijft wat cursisten insturen nooit voorgoed staan.
+    function vervalt(data) {
+      return data.vervalt is timestamp
+        && data.vervalt > request.time
+        && data.vervalt < request.time + duration.value(40, 'd');
+    }
     // Wat elke oefening moet hebben, wie ze ook schrijft.
     function geldigeVelden(data) {
       return tekst(data.title, 200)
@@ -347,9 +356,14 @@ service cloud.firestore {
         && request.resource.data.hostId == request.auth.uid
         && request.resource.data.type in ['poll', 'wordcloud', 'snellevraag', 'begripsmeter', 'quiz', 'bord', 'tekenen']
         && request.resource.data.status in ['actief', 'afgesloten']
-        && tekst(request.resource.data.vraag, 500);
+        && tekst(request.resource.data.vraag, 500)
+        && vervalt(request.resource.data);
+      // De vervaldatum blijft staan of wordt een nieuwe, geldige datum. Een sessie van
+      // vóór de vervaldatum bestond, kan zo nog afgesloten worden.
       allow update: if isLeraar() && resource.data.hostId == request.auth.uid
-        && request.resource.data.hostId == resource.data.hostId;
+        && request.resource.data.hostId == resource.data.hostId
+        && (request.resource.data.get('vervalt', null) == resource.data.get('vervalt', null)
+            || vervalt(request.resource.data));
       allow delete: if isLeraar() && resource.data.hostId == request.auth.uid;
 
       function sessie() {
@@ -360,7 +374,8 @@ service cloud.firestore {
         function geldigAntwoord() {
           return sessie().status == 'actief'
             && request.resource.data.apparaat == apparaat
-            && request.resource.data.keys().hasOnly(['apparaat', 'optie', 'woord', 'op'])
+            && request.resource.data.keys().hasOnly(['apparaat', 'optie', 'woord', 'op', 'vervalt'])
+            && vervalt(request.resource.data)
             && (!('optie' in request.resource.data)
                 || (request.resource.data.optie is int
                     && request.resource.data.optie >= 0
@@ -392,7 +407,8 @@ service cloud.firestore {
         allow create: if isHost()
           || (sessie().type == 'quiz'
               && sessie().status == 'actief'
-              && request.resource.data.keys().hasOnly(['apparaat', 'bijnaam', 'op', 'team'])
+              && request.resource.data.keys().hasOnly(['apparaat', 'bijnaam', 'op', 'team', 'vervalt'])
+              && vervalt(request.resource.data)
               && request.resource.data.apparaat == apparaat
               && request.resource.data.bijnaam is string
               && request.resource.data.bijnaam.size() >= 1
@@ -415,7 +431,8 @@ service cloud.firestore {
           return sessie().type == 'quiz'
             && sessie().status == 'actief'
             && q.fase == 'vraag'
-            && d.keys().hasOnly(['apparaat', 'vraagNr', 'keuze', 'tekst', 'op'])
+            && d.keys().hasOnly(['apparaat', 'vraagNr', 'keuze', 'tekst', 'op', 'vervalt'])
+            && vervalt(d)
             && d.vraagNr is int
             && d.vraagNr == q.vraagNr
             && tekst(d.apparaat, 100)
@@ -443,6 +460,7 @@ service cloud.firestore {
       match /bord/{itemId} {
         function geldigeInhoud(d, maxTekst) {
           return d.id == itemId
+            && vervalt(d)
             && tekst(d.apparaat, 100)
             && d.soort in ['tekst', 'afbeelding', 'tekening', 'video', 'audio']
             && d.status in ['wacht', 'zichtbaar']
@@ -482,14 +500,14 @@ service cloud.firestore {
         allow create: if isHost()
           ? sessie().type == 'bord'
             && request.resource.data.keys().hasOnly(
-                 ['id', 'apparaat', 'auteur', 'leraar', 'soort', 'tekst', 'url', 'alt', 'kolom', 'status', 'vast', 'op'])
+                 ['id', 'apparaat', 'auteur', 'leraar', 'soort', 'tekst', 'url', 'alt', 'kolom', 'status', 'vast', 'op', 'vervalt'])
             && geldigeInhoud(request.resource.data, 1000)
             && geldigeKolom(request.resource.data, sessie().bord.kolommen)
           : sessie().type == 'bord'
             && sessie().status == 'actief'
             && sessie().bord.open == true
             && request.resource.data.keys().hasOnly(
-                 ['id', 'apparaat', 'auteur', 'soort', 'tekst', 'url', 'alt', 'kolom', 'status', 'op'])
+                 ['id', 'apparaat', 'auteur', 'soort', 'tekst', 'url', 'alt', 'kolom', 'status', 'op', 'vervalt'])
             && request.resource.data.soort in sessie().bord.soorten
             && request.resource.data.status == (sessie().bord.nakijken == true ? 'wacht' : 'zichtbaar')
             && geldigeInhoud(
@@ -519,7 +537,8 @@ service cloud.firestore {
           let t = sessie().tekenen;
           return sessie().type == 'tekenen'
             && sessie().status == 'actief'
-            && d.keys().hasOnly(['id', 'apparaat', 'nr', 'auteur', 'beeld', 'seconden', 'op'])
+            && d.keys().hasOnly(['id', 'apparaat', 'nr', 'auteur', 'beeld', 'seconden', 'op', 'vervalt'])
+            && vervalt(d)
             && tekst(d.apparaat, 100)
             && d.nr is int
             && d.nr >= 0

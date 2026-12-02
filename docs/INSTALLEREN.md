@@ -158,3 +158,36 @@ Wat verandert er voor gebruikers?
 - Een cursist ziet op de startpagina geen lijst van gedeeld materiaal meer. Hij opent een oefening of map met de code of QR-code van de leraar.
 - De bibliotheek is er alleen voor leraren.
 - In de demomodus (zonder Firebase) zet de browser het voorbeeldmateriaal één keer opnieuw klaar.
+
+## 9. Bijwerken naar versie 2.1
+
+Vanaf versie 2.1 blijft een live-sessie 30 dagen staan. Daarna wist Firestore de sessie en alles wat cursisten erin instuurden: antwoorden, bijnamen, bordkaartjes en tekeningen. Elk van die documenten draagt daarvoor een veld `vervalt`. De nieuwe regels laten in een sessie niets meer toe zonder die vervaldatum.
+
+Een nieuwe installatie hoeft niets extra te doen: stap 2 zet de regels en het vervalbeleid meteen goed.
+
+Draait jouw school al versie 2.0? Werk dan bij in deze volgorde, bij voorkeur buiten de lesuren:
+
+1. **Rol de nieuwe app uit** (zie stap 5). Laat open tabbladen op het digibord en op toestellen herladen.
+2. **Rol de regels en het vervalbeleid uit:**
+
+   ```bash
+   npx firebase deploy --only firestore
+   ```
+
+   Dit zet het vervalbeleid aan uit `firestore.indexes.json`. Het kan enkele minuten duren voor Firebase het beleid als actief toont.
+
+3. **Ruim de sessies van vroeger op.** Die hebben nog geen vervaldatum en blijven anders staan. Zonder `--schrijf` toont het script alleen wat het zou doen:
+
+   ```bash
+   FIREBASE_PROJECT_ID=<jouw-project-id> node scripts/sessies/opruimen.mjs
+   FIREBASE_PROJECT_ID=<jouw-project-id> node scripts/sessies/opruimen.mjs --schrijf
+   ```
+
+   Het script wist sessies die ouder zijn dan 30 dagen. Jongere sessies krijgen een vervaldatum: de startdatum plus 30 dagen.
+
+Goed om te weten:
+
+- Firestore wist een vervallen document niet op de seconde, wel binnen ongeveer een dag.
+- Een leraar vindt een sessie dus nog 30 dagen terug bij zijn eerdere sessies. Wie resultaten langer wil houden, exporteert ze voor die tijd.
+- Oefeningen, mappen en herhalingen vervallen niet.
+- In de demomodus (zonder Firebase) ruimt de browser vervallen sessies op bij het opstarten.

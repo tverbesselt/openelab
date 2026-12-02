@@ -17,6 +17,11 @@ function geheugen() {
   return {
     getItem: (sleutel: string) => inhoud.get(sleutel) ?? null,
     setItem: (sleutel: string, waarde: string) => void inhoud.set(sleutel, waarde),
+    removeItem: (sleutel: string) => void inhoud.delete(sleutel),
+    key: (index: number) => [...inhoud.keys()][index] ?? null,
+    get length() {
+      return inhoud.size;
+    },
   };
 }
 
@@ -587,5 +592,31 @@ describe("wat er nieuw bij kwam", () => {
 
     await opslag.wisSessie("111111");
     expect((await opslag.eigenSessies(LERAAR.id)).map((s) => s.code)).toEqual(["222222"]);
+  });
+});
+
+describe("opruimen in de demo", () => {
+  it("een sessie krijgt een vervaldatum en verdwijnt daarna, met alles wat erbij hoort", async () => {
+    const plaats = geheugen();
+    const omgeving = { opslagplaats: plaats, bus: new EventTarget() };
+    const eerste = maakOpslag(maakLokaleDatabank(() => omgeving), kortVan);
+    await eerste.startSessie(sessie());
+    await eerste.startSessie(sessie({ code: "654321" }));
+    await eerste.stuurAntwoord("123456", antwoord("t1", 0));
+
+    const bewaard = JSON.parse(plaats.getItem("openelab_db:sessies") ?? "{}");
+    const dagen = (new Date(bewaard["123456"].vervalt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+    expect(dagen).toBeGreaterThan(29);
+    expect(dagen).toBeLessThan(31);
+    expect(JSON.parse(plaats.getItem("openelab_db:sessies/123456/antwoorden") ?? "{}").t1.vervalt).toBeTruthy();
+
+    // Dertig dagen later: de eerste sessie is vervallen, de tweede nog niet.
+    bewaard["123456"].vervalt = "2020-01-01T00:00:00.000Z";
+    plaats.setItem("openelab_db:sessies", JSON.stringify(bewaard));
+
+    const later = maakOpslag(maakLokaleDatabank(() => omgeving), kortVan);
+    await later.oefening("maakt-niet-uit");
+    expect(Object.keys(JSON.parse(plaats.getItem("openelab_db:sessies") ?? "{}"))).toEqual(["654321"]);
+    expect(plaats.getItem("openelab_db:sessies/123456/antwoorden")).toBeNull();
   });
 });

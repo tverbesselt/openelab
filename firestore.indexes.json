@@ -1,4 +1,11 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "sessies", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "antwoorden", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "spelers", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "quizantwoorden", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "bord", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "tekeningen", "fieldPath": "vervalt", "ttl": true, "indexes": [] }
+  ]
 }

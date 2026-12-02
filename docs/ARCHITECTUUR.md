@@ -51,6 +51,8 @@ Juist door deze 6-functies-adapter is het relatief eenvoudig om in de toekomst e
 
 Naast elke oefening staat een regel zonder inhoud in de verzameling `overzicht` (`OefeningKort`: alles behalve `content`, plus het aantal items). De opslag schrijft die regel mee bij maken, wijzigen, verwijderen en terugzetten. Lijsten (bibliotheek, start, mappen, digibord) lezen het overzicht; de volledige oefening komt pas bij openen, kopiëren of starten. De regels geven het overzicht alleen aan leraren, en een lijst van volledige oefeningen alleen aan de maker. `scripts/overzicht/aanvullen.mjs` vult het overzicht aan voor materiaal van vóór versie 2.0.
 
+Een live-sessie en alles eronder krijgt een vervaldatum van 30 dagen (`SESSIE_BEWAARDAGEN`). De opslag vraagt die aan de databank met `vervaltNa`; Firestore wist het document met een vervalbeleid op het veld `vervalt` (`firestore.indexes.json`), de lokale databank ruimt op bij het opstarten. Wie leest, krijgt dat veld niet te zien. De regels weigeren in een sessie alles zonder geldige vervaldatum.
+
 Pagina's halen gegevens op met `useGegevens(sleutel, haal)` uit `src/lib/gegevens.ts`, of met de hooks die erop bouwen in `src/lib/opslag/index.ts` (`useMateriaal`, `useEigenOefeningen`, `useHerhalingen`, `useOefening`). Dat geeft elke pagina dezelfde laad- en fouttoestand en een geheugen per tabblad: dezelfde vraag gaat één keer de deur uit. Na een minuut, of zodra de app iets wegschreef dat de sleutel raakt, haalt de volgende pagina het opnieuw op. Afmelden wist het geheugen.
 
 ## 3. Beveiliging en identiteit

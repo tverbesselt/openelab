@@ -3,7 +3,7 @@
  * Teken uit je geheugen. Cursisten doen mee zonder account, met de pincode.
  */
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import {
   assertFails,
@@ -17,6 +17,7 @@ import {
   sessie,
   STANDAARD_BORD,
   UID,
+  VERVALT,
   WEDSTRIJD_VRAAG,
   WEDSTRIJD_WACHT,
 } from "./omgeving";
@@ -77,7 +78,7 @@ describe("stemming en woordwolk", () => {
   it("één stem per toestel, alleen zolang de sessie loopt", async () => {
     await zetSessie();
     const d = db(omgeving, "anoniem");
-    const stem = { apparaat: "toestel-a", optie: 1, op: NU };
+    const stem = { apparaat: "toestel-a", optie: 1, op: NU, vervalt: VERVALT };
     await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "toestel-a"), stem));
     // Een tweede keer stemmen is geweigerd, ook met een andere keuze.
     await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "toestel-a"), { ...stem, optie: 2 }));
@@ -90,14 +91,14 @@ describe("stemming en woordwolk", () => {
   it("na het afsluiten komt er niets meer binnen", async () => {
     await zetSessie({ status: "afgesloten" });
     await assertFails(
-      setDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/antwoorden`, "toestel-a"), { apparaat: "toestel-a", optie: 0, op: NU })
+      setDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/antwoorden`, "toestel-a"), { apparaat: "toestel-a", optie: 0, op: NU, vervalt: VERVALT })
     );
   });
 
   it("alleen de host leest de antwoorden", async () => {
     await zetSessie();
     await metRegelsUit(omgeving, (d) =>
-      setDoc(doc(d, `sessies/${CODE}/antwoorden`, "toestel-a"), { apparaat: "toestel-a", optie: 0, op: NU })
+      setDoc(doc(d, `sessies/${CODE}/antwoorden`, "toestel-a"), { apparaat: "toestel-a", optie: 0, op: NU, vervalt: VERVALT })
     );
     await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), `sessies/${CODE}/antwoorden`)));
     await assertFails(getDocs(collection(db(omgeving, "collega"), `sessies/${CODE}/antwoorden`)));
@@ -107,16 +108,16 @@ describe("stemming en woordwolk", () => {
   it("een woord in de woordwolk is kort, en zonder extra velden", async () => {
     await zetSessie({ type: "wordcloud", opties: [] });
     const d = db(omgeving, "anoniem");
-    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", woord: "lente", op: NU }));
-    await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t2"), { apparaat: "t2", woord: "x".repeat(61), op: NU }));
-    await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t3"), { apparaat: "t3", woord: "ok", naam: "Jan", op: NU }));
+    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", woord: "lente", op: NU, vervalt: VERVALT }));
+    await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t2"), { apparaat: "t2", woord: "x".repeat(61), op: NU, vervalt: VERVALT }));
+    await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t3"), { apparaat: "t3", woord: "ok", naam: "Jan", op: NU, vervalt: VERVALT }));
   });
 
   it("de begripsmeter mag bijgesteld worden, een stemming niet", async () => {
     await zetSessie({ type: "begripsmeter", opties: ["groen", "oranje", "rood"] });
     const d = db(omgeving, "anoniem");
-    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", optie: 2, op: NU }));
-    await assertSucceeds(updateDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { optie: 0, op: NU }));
+    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", optie: 2, op: NU, vervalt: VERVALT }));
+    await assertSucceeds(updateDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { optie: 0, op: NU, vervalt: VERVALT }));
     await assertFails(deleteDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1")));
   });
 });
@@ -125,7 +126,7 @@ describe("quizwedstrijd", () => {
   it("een toestel meldt zich één keer aan met een bijnaam, in de wachtruimte", async () => {
     await zetSessie({ type: "quiz", quiz: WEDSTRIJD_WACHT });
     const d = db(omgeving, "anoniem");
-    const speler = { apparaat: "t1", bijnaam: "Vos", op: NU };
+    const speler = { apparaat: "t1", bijnaam: "Vos", op: NU, vervalt: VERVALT };
     await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), speler));
     // Punten geeft een speler zichzelf niet.
     await assertFails(setDoc(doc(d, `sessies/${CODE}/spelers`, "t2"), { ...speler, apparaat: "t2", punten: 9000 }));
@@ -137,14 +138,14 @@ describe("quizwedstrijd", () => {
   it("een team kiezen kan alleen binnen het aantal teams", async () => {
     await zetSessie({ type: "quiz", quiz: { ...WEDSTRIJD_WACHT, instellingen: { ...WEDSTRIJD_WACHT.instellingen, teams: 2 } } });
     const d = db(omgeving, "anoniem");
-    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", team: 1, op: NU }));
-    await assertFails(setDoc(doc(d, `sessies/${CODE}/spelers`, "t2"), { apparaat: "t2", bijnaam: "Uil", team: 2, op: NU }));
+    await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", team: 1, op: NU, vervalt: VERVALT }));
+    await assertFails(setDoc(doc(d, `sessies/${CODE}/spelers`, "t2"), { apparaat: "t2", bijnaam: "Uil", team: 2, op: NU, vervalt: VERVALT }));
   });
 
   it("elk toestel leest zijn eigen stand; de lijst is voor het bord", async () => {
     await zetSessie({ type: "quiz", quiz: WEDSTRIJD_WACHT });
     await metRegelsUit(omgeving, (d) =>
-      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", punten: 0, op: NU })
+      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", punten: 0, op: NU, vervalt: VERVALT })
     );
     await assertSucceeds(getDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/spelers`, "t1")));
     await assertFails(getDocs(collection(db(omgeving, "anoniem"), `sessies/${CODE}/spelers`)));
@@ -158,10 +159,10 @@ describe("quizwedstrijd", () => {
   it("één antwoord per vraag, alleen tijdens die vraag en alleen als speler", async () => {
     await zetSessie({ type: "quiz", quiz: WEDSTRIJD_VRAAG });
     await metRegelsUit(omgeving, (d) =>
-      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", op: NU })
+      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", op: NU, vervalt: VERVALT })
     );
     const d = db(omgeving, "anoniem");
-    const antwoord = { apparaat: "t1", vraagNr: 0, keuze: [0], op: NU };
+    const antwoord = { apparaat: "t1", vraagNr: 0, keuze: [0], op: NU, vervalt: VERVALT };
     await assertSucceeds(setDoc(doc(d, `sessies/${CODE}/quizantwoorden`, "t1_0"), antwoord));
     await assertFails(setDoc(doc(d, `sessies/${CODE}/quizantwoorden`, "t1_0"), { ...antwoord, keuze: [1] }));
     // Verkeerde documentnaam, verkeerd vraagnummer, niet aangemeld als speler.
@@ -171,20 +172,20 @@ describe("quizwedstrijd", () => {
     // Kiezen én typen tegelijk kan niet; typen alleen wel.
     await assertFails(setDoc(doc(d, `sessies/${CODE}/quizantwoorden`, "t1_0b"), { ...antwoord, tekst: "Parijs" }));
     await metRegelsUit(omgeving, (dd) =>
-      setDoc(doc(dd, `sessies/${CODE}/spelers`, "t2"), { apparaat: "t2", bijnaam: "Uil", op: NU })
+      setDoc(doc(dd, `sessies/${CODE}/spelers`, "t2"), { apparaat: "t2", bijnaam: "Uil", op: NU, vervalt: VERVALT })
     );
     await assertSucceeds(
-      setDoc(doc(d, `sessies/${CODE}/quizantwoorden`, "t2_0"), { apparaat: "t2", vraagNr: 0, tekst: "Parijs", op: NU })
+      setDoc(doc(d, `sessies/${CODE}/quizantwoorden`, "t2_0"), { apparaat: "t2", vraagNr: 0, tekst: "Parijs", op: NU, vervalt: VERVALT })
     );
   });
 
   it("buiten de vraagfase komt er geen antwoord meer binnen", async () => {
     await zetSessie({ type: "quiz", quiz: { ...WEDSTRIJD_VRAAG, fase: "uitleg" } });
     await metRegelsUit(omgeving, (d) =>
-      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", op: NU })
+      setDoc(doc(d, `sessies/${CODE}/spelers`, "t1"), { apparaat: "t1", bijnaam: "Vos", op: NU, vervalt: VERVALT })
     );
     await assertFails(
-      setDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/quizantwoorden`, "t1_0"), { apparaat: "t1", vraagNr: 0, keuze: [0], op: NU })
+      setDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/quizantwoorden`, "t1_0"), { apparaat: "t1", vraagNr: 0, keuze: [0], op: NU, vervalt: VERVALT })
     );
   });
 });
@@ -192,7 +193,7 @@ describe("quizwedstrijd", () => {
 describe("whiteboard", () => {
   // Een tekstkaartje; met `url` erbij wordt het een beeld of filmpje zonder tekst.
   const kaartje = (extra: Record<string, unknown> = {}) => {
-    const basis: Record<string, unknown> = { id: "k1", apparaat: "t1", soort: "tekst", status: "zichtbaar", op: NU, ...extra };
+    const basis: Record<string, unknown> = { id: "k1", apparaat: "t1", soort: "tekst", status: "zichtbaar", op: NU, vervalt: VERVALT, ...extra };
     if (!("url" in basis) && !("tekst" in basis)) basis.tekst = "Een idee";
     return basis;
   };
@@ -263,6 +264,7 @@ describe("teken uit je geheugen", () => {
     beeld: PNG_DATA_URL,
     seconden: 42,
     op: NU,
+    vervalt: VERVALT,
     ...extra,
   });
 
@@ -286,5 +288,47 @@ describe("teken uit je geheugen", () => {
     await assertFails(getDoc(doc(db(omgeving, "anoniem"), `sessies/${CODE}/tekeningen`, "t1_1")));
     await assertFails(deleteDoc(doc(db(omgeving, "collega"), `sessies/${CODE}/tekeningen`, "t1_1")));
     await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), `sessies/${CODE}/tekeningen`, "t1_1")));
+  });
+});
+
+describe("vervaldatum", () => {
+  const overDagen = (dagen: number) => Timestamp.fromMillis(Date.now() + dagen * 24 * 60 * 60 * 1000);
+
+  it("een sessie start alleen met een vervaldatum, hoogstens 40 dagen ver", async () => {
+    const d = db(omgeving, "leraar");
+    const { vervalt: _weg, ...zonder } = sessie();
+    void _weg;
+    await assertFails(setDoc(doc(d, "sessies", "111111"), zonder));
+    await assertFails(setDoc(doc(d, "sessies", "222222"), sessie({ vervalt: overDagen(400) })));
+    await assertFails(setDoc(doc(d, "sessies", "333333"), sessie({ vervalt: overDagen(-1) })));
+    await assertFails(setDoc(doc(d, "sessies", "444444"), sessie({ vervalt: "2099-01-01" })));
+    await assertSucceeds(setDoc(doc(d, "sessies", "555555"), sessie({ vervalt: overDagen(30) })));
+  });
+
+  it("de leraar kan de vervaldatum niet weghalen of ver vooruit zetten", async () => {
+    await zetSessie();
+    const d = db(omgeving, "leraar");
+    await assertSucceeds(updateDoc(doc(d, "sessies", CODE), { status: "afgesloten" }));
+    await assertFails(updateDoc(doc(d, "sessies", CODE), { vervalt: overDagen(400) }));
+    await assertSucceeds(updateDoc(doc(d, "sessies", CODE), { vervalt: overDagen(10) }));
+  });
+
+  it("een sessie van vóór de vervaldatum bestond, kan nog afgesloten worden", async () => {
+    const { vervalt: _weg, ...oud } = sessie();
+    void _weg;
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "sessies", CODE), oud));
+    await assertSucceeds(updateDoc(doc(db(omgeving, "leraar"), "sessies", CODE), { status: "afgesloten" }));
+  });
+
+  it("wat een toestel instuurt, komt er niet in zonder vervaldatum", async () => {
+    await zetSessie();
+    const d = db(omgeving, "anoniem");
+    await assertFails(setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", optie: 1, op: NU }));
+    await assertFails(
+      setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", optie: 1, op: NU, vervalt: overDagen(400) })
+    );
+    await assertSucceeds(
+      setDoc(doc(d, `sessies/${CODE}/antwoorden`, "t1"), { apparaat: "t1", optie: 1, op: NU, vervalt: overDagen(30) })
+    );
   });
 });
