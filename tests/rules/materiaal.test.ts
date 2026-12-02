@@ -57,18 +57,79 @@ describe("oefeningen", () => {
     await assertFails(getDocs(collection(db(omgeving, "anoniem"), "oefeningen")));
   });
 
-  it("de lijst van gedeeld materiaal en van eigen materiaal mag wel", async () => {
+  it("een lijst van volledige oefeningen krijgt alleen de maker, van zijn eigen materiaal", async () => {
     await metRegelsUit(omgeving, async (d) => {
       await setDoc(doc(d, "oefeningen", "o1"), oefening());
       await setDoc(doc(d, "oefeningen", "o2"), oefening({ visibility: "prive" }));
     });
-    const ref = collection(db(omgeving, "collega"), "oefeningen");
-    await assertSucceeds(getDocs(query(ref, where("visibility", "==", "organisatie"))));
     await assertSucceeds(
       getDocs(query(collection(db(omgeving, "leraar"), "oefeningen"), where("creatorId", "==", UID.leraar)))
     );
-    // Een collega die het privé materiaal van de leraar opvraagt, vangt bot.
-    await assertFails(getDocs(query(ref, where("creatorId", "==", UID.leraar))));
+    // Gedeeld materiaal met vragen en antwoorden erin staat niet meer in een lijst: niet
+    // voor een collega, en zeker niet voor wie niet aangemeld is.
+    for (const wie of ["collega", "cursist", "anoniem"] as const) {
+      const ref = collection(db(omgeving, wie), "oefeningen");
+      await assertFails(getDocs(query(ref, where("visibility", "==", "organisatie"))));
+    }
+    await assertFails(
+      getDocs(query(collection(db(omgeving, "collega"), "oefeningen"), where("creatorId", "==", UID.leraar)))
+    );
+  });
+});
+
+describe("overzicht", () => {
+  const regel = (extra: Record<string, unknown> = {}) => {
+    const { content: _inhoud, ...rest } = oefening() as Record<string, unknown>;
+    void _inhoud;
+    return { ...rest, aantal: 3, ...extra };
+  };
+  const klaar = (zichtbaar: "organisatie" | "prive" = "organisatie") =>
+    metRegelsUit(omgeving, async (d) => {
+      await setDoc(doc(d, "oefeningen", "o1"), oefening({ visibility: zichtbaar }));
+      await setDoc(doc(d, "overzicht", "o1"), regel({ visibility: zichtbaar }));
+    });
+
+  it("leraren lezen het overzicht van gedeeld materiaal; cursisten en anderen niet", async () => {
+    await klaar();
+    const gedeeld = (wie: "collega" | "cursist" | "anoniem" | "buitenstaander") =>
+      getDocs(query(collection(db(omgeving, wie), "overzicht"), where("visibility", "==", "organisatie")));
+    await assertSucceeds(gedeeld("collega"));
+    await assertFails(gedeeld("cursist"));
+    await assertFails(gedeeld("anoniem"));
+    await assertFails(gedeeld("buitenstaander"));
+    await assertFails(getDoc(doc(db(omgeving, "anoniem"), "overzicht", "o1")));
+  });
+
+  it("privé materiaal staat alleen in het overzicht van de maker", async () => {
+    await klaar("prive");
+    const eigen = (wie: "leraar" | "collega") =>
+      getDocs(query(collection(db(omgeving, wie), "overzicht"), where("creatorId", "==", UID.leraar)));
+    await assertSucceeds(eigen("leraar"));
+    await assertFails(eigen("collega"));
+    await assertFails(getDoc(doc(db(omgeving, "collega"), "overzicht", "o1")));
+    // Zonder filter zou de lijst privé materiaal van collega's bevatten.
+    await assertFails(getDocs(collection(db(omgeving, "leraar"), "overzicht")));
+  });
+
+  it("een regel hoort bij een oefening van dezelfde maker, zonder de inhoud", async () => {
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "oefeningen", "o1"), oefening()));
+    const d = db(omgeving, "leraar");
+    await assertSucceeds(setDoc(doc(d, "overzicht", "o1"), regel()));
+    // Geen regel zonder oefening, niet voor de oefening van een ander, en nooit met inhoud.
+    await assertFails(setDoc(doc(d, "overzicht", "bestaat-niet"), regel()));
+    await assertFails(setDoc(doc(db(omgeving, "collega"), "overzicht", "o1"), regel({ creatorId: UID.collega })));
+    await assertFails(setDoc(doc(d, "overzicht", "o1"), regel({ content: { questions: [] } })));
+    await assertFails(setDoc(doc(d, "overzicht", "o1"), regel({ aantal: "veel" })));
+    // De regel zegt hetzelfde als de oefening over wie ze mag zien.
+    await assertFails(setDoc(doc(d, "overzicht", "o1"), regel({ visibility: "prive" })));
+  });
+
+  it("alleen de maker past zijn regel aan of haalt ze weg", async () => {
+    await klaar();
+    await assertFails(updateDoc(doc(db(omgeving, "collega"), "overzicht", "o1"), { title: "Gekaapt" }));
+    await assertFails(deleteDoc(doc(db(omgeving, "collega"), "overzicht", "o1")));
+    await assertSucceeds(updateDoc(doc(db(omgeving, "leraar"), "overzicht", "o1"), { title: "Nieuwe titel" }));
+    await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), "overzicht", "o1")));
   });
 
   it("alleen personeel maakt materiaal, en alleen op eigen naam", async () => {
@@ -159,35 +220,54 @@ describe("exit tickets en quizresultaten", () => {
 });
 
 describe("een beheerder en het gedeelde materiaal", () => {
+  const regel = (extra: Record<string, unknown> = {}) => {
+    const { content: _weg, ...rest } = oefening(extra);
+    void _weg;
+    return { ...rest, aantal: 0 };
+  };
+
   beforeEach(async () => {
     await maakBeheerder(omgeving);
     await metRegelsUit(omgeving, async (d) => {
       await setDoc(doc(d, "oefeningen", "gedeeld"), oefening());
+      await setDoc(doc(d, "overzicht", "gedeeld"), regel());
       await setDoc(doc(d, "codes", "ABC123"), { soort: "oefening", doelId: "gedeeld", creatorId: UID.leraar });
       await setDoc(doc(d, "oefeningen", "prive"), oefening({ visibility: "prive", shareCode: "PRV001" }));
+      await setDoc(doc(d, "overzicht", "prive"), regel({ visibility: "prive", shareCode: "PRV001" }));
       await setDoc(doc(d, "oefeningen/gedeeld/inzendingen", "i1"), { antwoorden: ["a"], op: NU });
     });
   });
 
-  it("past gedeeld materiaal van een collega aan", async () => {
+  it("past gedeeld materiaal van een collega aan, samen met de regel in het overzicht", async () => {
     const beheerder = db(omgeving, "beheerder");
-    await assertSucceeds(
-      updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { title: "Verbeterd", vak: "Aardrijkskunde" })
-    );
+    const batch = writeBatch(beheerder);
+    batch.update(doc(beheerder, "oefeningen", "gedeeld"), { title: "Verbeterd", vak: "Aardrijkskunde" });
+    batch.set(doc(beheerder, "overzicht", "gedeeld"), regel({ title: "Verbeterd", vak: "Aardrijkskunde" }));
+    await assertSucceeds(batch.commit());
     // Een gewone collega kan dat niet.
     await assertFails(updateDoc(doc(db(omgeving, "collega"), "oefeningen", "gedeeld"), { title: "Gekaapt" }));
+    await assertFails(updateDoc(doc(db(omgeving, "collega"), "overzicht", "gedeeld"), { title: "Gekaapt" }));
   });
 
   it("blijft van privé materiaal af", async () => {
     const beheerder = db(omgeving, "beheerder");
     await assertFails(updateDoc(doc(beheerder, "oefeningen", "prive"), { title: "Gekaapt" }));
+    await assertFails(updateDoc(doc(beheerder, "overzicht", "prive"), { title: "Gekaapt" }));
     await assertFails(deleteDoc(doc(beheerder, "oefeningen", "prive")));
+    await assertFails(getDoc(doc(beheerder, "overzicht", "prive")));
   });
 
   it("haalt gedeeld materiaal uit de bibliotheek of zet het in de prullenbak", async () => {
     const beheerder = db(omgeving, "beheerder");
-    await assertSucceeds(updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { verwijderdOp: NU }));
-    await assertSucceeds(updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { visibility: "prive" }));
+    const weg = writeBatch(beheerder);
+    weg.update(doc(beheerder, "oefeningen", "gedeeld"), { verwijderdOp: NU });
+    weg.set(doc(beheerder, "overzicht", "gedeeld"), regel({ verwijderdOp: NU }));
+    await assertSucceeds(weg.commit());
+
+    const prive = writeBatch(beheerder);
+    prive.update(doc(beheerder, "oefeningen", "gedeeld"), { visibility: "prive" });
+    prive.set(doc(beheerder, "overzicht", "gedeeld"), regel({ visibility: "prive", verwijderdOp: NU }));
+    await assertSucceeds(prive.commit());
     // Eens privé is het weer van de maker alleen.
     await assertFails(updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { title: "Nog eens" }));
   });
@@ -195,9 +275,11 @@ describe("een beheerder en het gedeelde materiaal", () => {
   it("neemt gedeeld materiaal over, maar geeft het aan niemand anders", async () => {
     const beheerder = db(omgeving, "beheerder");
     await assertFails(updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { creatorId: UID.collega }));
-    await assertSucceeds(
-      updateDoc(doc(beheerder, "oefeningen", "gedeeld"), { creatorId: UID.beheerder, creatorName: "Een beheerder" })
-    );
+
+    const batch = writeBatch(beheerder);
+    batch.update(doc(beheerder, "oefeningen", "gedeeld"), { creatorId: UID.beheerder, creatorName: "Een beheerder" });
+    batch.set(doc(beheerder, "overzicht", "gedeeld"), regel({ creatorId: UID.beheerder, creatorName: "Een beheerder" }));
+    await assertSucceeds(batch.commit());
     // De vorige maker kan er nu niet meer aan.
     await assertFails(updateDoc(doc(db(omgeving, "leraar"), "oefeningen", "gedeeld"), { visibility: "prive" }));
   });
@@ -208,6 +290,7 @@ describe("een beheerder en het gedeelde materiaal", () => {
     await assertSucceeds(deleteDoc(doc(beheerder, "oefeningen/gedeeld/inzendingen", "i1")));
     const batch = writeBatch(beheerder);
     batch.delete(doc(beheerder, "oefeningen", "gedeeld"));
+    batch.delete(doc(beheerder, "overzicht", "gedeeld"));
     batch.delete(doc(beheerder, "codes", "ABC123"));
     await assertSucceeds(batch.commit());
   });

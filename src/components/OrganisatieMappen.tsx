@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Building2, FolderPlus } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { opslag, generateShortCode } from "@/lib/opslag";
-import { Exercise, Lesmap } from "@/lib/types";
+import { OefeningKort, Lesmap } from "@/lib/types";
 import { pastInOrganisatiemap } from "@/lib/labels";
 import { MapKiezer } from "@/components/MapKiezer";
 import { OrgMapVerkenner } from "@/components/OrgMapVerkenner";
@@ -19,12 +19,12 @@ export function OrganisatieMappen({
   setOrgMappen,
 }: {
   orgMappen: Lesmap[];
-  oefeningen: Exercise[];
+  oefeningen: OefeningKort[];
   setOrgMappen: (mappen: Lesmap[]) => void;
 }) {
   const { isBeheerder, gebruiker } = useAuth();
   const [fout, setFout] = useState("");
-  const [orgMapVoor, setOrgMapVoor] = useState<Exercise | null>(null);
+  const [orgMapVoor, setOrgMapVoor] = useState<OefeningKort | null>(null);
 
   if (!isBeheerder && orgMappen.length === 0) return null;
 

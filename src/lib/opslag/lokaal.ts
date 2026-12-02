@@ -12,7 +12,8 @@ import { BIJ_INSTUREN, magBordLezen } from "./lokaleRegels";
 const VOORVOEGSEL = "openelab_db:";
 const EIGEN_EVENT = "openelab-opslag";
 /** Staat deze sleutel er, dan is het voorbeeldmateriaal al klaargezet. */
-const GEZAAID = "openelab_db_gezaaid";
+// Versie 2: sinds het overzicht van oefeningen erbij kwam, zaait een oude demobrowser opnieuw.
+const GEZAAID = "openelab_db_gezaaid_2";
 
 type Verzameling = Record<string, Record<string, unknown>>;
 

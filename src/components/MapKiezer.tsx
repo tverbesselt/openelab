@@ -2,12 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { X, Check, FolderPlus, Folder, Building2 } from "lucide-react";
-import { Exercise, Lesmap } from "@/lib/types";
+import { OefeningKort, Lesmap } from "@/lib/types";
 import { opslag, generateShortCode } from "@/lib/opslag";
 import { mapPadTekst, organisatieBoom, type Eigenaar } from "@/lib/labels";
 
 interface MapKiezerProps {
-  oefening: Exercise;
+  oefening: OefeningKort;
   eigenaar: Eigenaar;
   onSluit: () => void;
   /** Zodat de pagina eronder de nieuwe indeling meteen toont. */

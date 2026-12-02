@@ -12,7 +12,9 @@ import { Prullenbak } from "@/components/Prullenbak";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { PRULLENBAK_DAGEN } from "@/lib/opslag/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { LeraarPoort } from "@/components/LeraarPoort";
 import { Exercise, DidacticGoal, ExerciseType, OefeningKort, Zichtbaarheid } from "@/lib/types";
+import { kortVan } from "@/lib/oefeningKort";
 import {
   LESFASES,
   LESFASE_BY_ID,
@@ -51,8 +53,8 @@ function BibliotheekInhoud() {
     setMappen,
     setOrgMappen,
   } = useMateriaal();
-  const [mapVoor, setMapVoor] = useState<Exercise | null>(null);
-  const [orgMapVoor, setOrgMapVoor] = useState<Exercise | null>(null);
+  const [mapVoor, setMapVoor] = useState<OefeningKort | null>(null);
+  const [orgMapVoor, setOrgMapVoor] = useState<OefeningKort | null>(null);
   const [zoek, setZoek] = useState(searchParams.get("q") ?? "");
   const [fase, setFase] = useState<DidacticGoal | "alle">(
     (searchParams.get("fase") as DidacticGoal) ?? "alle"
@@ -117,7 +119,7 @@ function BibliotheekInhoud() {
 
   /** Materiaal gegroepeerd per werkvorm, zodat meteen duidelijk is wát er is. */
   const perWerkvorm = useMemo(() => {
-    const groepen = new Map<ExerciseType, Exercise[]>();
+    const groepen = new Map<ExerciseType, OefeningKort[]>();
     for (const ex of gefilterd) {
       const lijst = groepen.get(ex.type) ?? [];
       lijst.push(ex);
@@ -137,21 +139,27 @@ function BibliotheekInhoud() {
     setFoutMelding(`${wat} is niet gelukt. Kijk je verbinding na en probeer opnieuw.`);
   };
 
-  const handleKopieer = async (ex: Exercise) => {
-    // Een kopie is nieuw materiaal van jou: eigen code, standaard alleen voor jou.
-    const kopie: Exercise = {
-      ...ex,
-      id: `kopie-${Date.now()}`,
-      title: `${ex.title} (kopie)`,
-      creatorName: gebruiker?.naam ?? "Onbekend",
-      creatorId: gebruiker?.id,
-      visibility: "prive",
-      shareCode: generateShortCode(),
-      createdAt: new Date().toISOString().split("T")[0],
-    };
+  const handleKopieer = async (ex: OefeningKort) => {
     try {
+      // Het overzicht bevat de inhoud niet: de kopie vertrekt van de volledige oefening.
+      const bron = await opslag.oefening(ex.id);
+      if (!bron) {
+        setMelding(`"${ex.title}" bestaat niet meer.`);
+        return;
+      }
+      // Een kopie is nieuw materiaal van jou: eigen code, standaard alleen voor jou.
+      const kopie: Exercise = {
+        ...bron,
+        id: `kopie-${Date.now()}`,
+        title: `${ex.title} (kopie)`,
+        creatorName: gebruiker?.naam ?? "Onbekend",
+        creatorId: gebruiker?.id,
+        visibility: "prive",
+        shareCode: generateShortCode(),
+        createdAt: new Date().toISOString().split("T")[0],
+      };
       await opslag.maakOefeningen([kopie]);
-      setExercises([kopie, ...exercises]);
+      setExercises([kortVan(kopie), ...exercises]);
       toonMelding(`"${ex.title}" staat nu bij jouw materiaal. Je kan het vrij aanpassen.`);
     } catch {
       mislukt("Kopiëren");
@@ -159,7 +167,7 @@ function BibliotheekInhoud() {
   };
 
   /** Privé of gedeeld met de hele school — één klik heen en terug. */
-  const handleZichtbaarheid = async (ex: Exercise) => {
+  const handleZichtbaarheid = async (ex: OefeningKort) => {
     const nieuw = ex.visibility === "prive" ? ("organisatie" as const) : ("prive" as const);
     const eigen = isEigenMateriaal(ex, gebruiker);
     if (
@@ -369,6 +377,12 @@ function BibliotheekInhoud() {
       {label}
     </button>
   );
+  // Het overzicht van gedeeld materiaal is er alleen voor leraren.
+  if (!laden && !isLeraar) {
+    return (
+      <LeraarPoort uitleg="De bibliotheek is er voor leraren. Als cursist oefen je met de code of QR-code die je van je leraar krijgt." />
+    );
+  }
 
   return (
     <div className={`space-y-6 u-fade ${selectie ? "pb-28" : ""}`}>

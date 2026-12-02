@@ -23,7 +23,6 @@ export function Header() {
       ]
     : [
         { href: "/", label: "Start" },
-        { href: "/bibliotheek", label: "Oefeningen" },
         ...(instellingen.tips.cursisten ? [{ href: "/slim-oefenen", label: "Slim oefenen" }] : []),
       ];
 

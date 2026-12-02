@@ -9,8 +9,6 @@ import {
   Folder,
   Lock,
   Play,
-  Clock,
-  Shuffle,
   AlertCircle,
   CalendarClock,
 } from "lucide-react";
@@ -19,7 +17,7 @@ import { Studietip } from "@/components/Studietip";
 import { opslag, useMateriaal, useHerhalingen } from "@/lib/opslag";
 import { aanDeBeurt, datumInWoorden, volgendeBeurt } from "@/lib/herhalen";
 import { useAuth, type Gebruiker } from "@/lib/auth/AuthProvider";
-import { Exercise, Lesmap } from "@/lib/types";
+import { Lesmap, OefeningKort } from "@/lib/types";
 import {
   LESFASES,
   LESHULP,
@@ -27,7 +25,6 @@ import {
   isEigenMateriaal,
   isKlassikaal,
   inhoudSamenvatting,
-  geschatteDuur,
   zichtbaarVoor,
   eigenMappen,
 } from "@/lib/labels";
@@ -50,7 +47,7 @@ export default function StartPagina() {
     return <LeraarStart gebruiker={gebruiker} exercises={zichtbaar} mappen={mappen} />;
   }
 
-  return <CursistStart gebruiker={gebruiker} exercises={zichtbaar} />;
+  return <CursistStart gebruiker={gebruiker} />;
 }
 
 /* ── Startscherm voor de leraar: kiezen wat je in je les doet ──────────── */
@@ -71,14 +68,14 @@ function LeraarStart({
   mappen,
 }: {
   gebruiker: Gebruiker;
-  exercises: Exercise[];
+  exercises: OefeningKort[];
   mappen: Lesmap[];
 }) {
   const { isAan } = useInstellingen();
   // Alleen lesfases en leshulp met minstens één werkvorm die aan staat.
   const lesfases = LESFASES.filter((f) => f.werkvormen.some(isAan));
   const leshulp = LESHULP.filter((h) => isAan(LESHULP_FUNCTIE[h.id] ?? "timer"));
-  const [selectedShare, setSelectedShare] = useState<Exercise | null>(null);
+  const [selectedShare, setSelectedShare] = useState<OefeningKort | null>(null);
 
   const voornaam = gebruiker.naam.split(" ")[0];
   const eigenMateriaal = exercises.filter((ex) => isEigenMateriaal(ex, gebruiker));
@@ -254,9 +251,9 @@ function MateriaalRegel({
   isEigen,
   onDelen,
 }: {
-  ex: Exercise;
+  ex: OefeningKort;
   isEigen: boolean;
-  onDelen: (ex: Exercise) => void;
+  onDelen: (ex: OefeningKort) => void;
 }) {
   const werkvorm = WERKVORMEN[ex.type];
   const Icon = werkvorm.icon;
@@ -379,20 +376,16 @@ function SectieTitel({
    laatste werkt averechts bij volwassen cursisten.
    ========================================================================= */
 
-function CursistStart({
-  gebruiker,
-  exercises,
-}: {
-  gebruiker: Gebruiker | null;
-  exercises: Exercise[];
-}) {
+/*
+ * Een cursist opent materiaal met de code of de QR-code van de leraar. Een lijst van al het
+ * gedeelde materiaal staat hier niet: die is er alleen voor leraren, in de bibliotheek.
+ */
+function CursistStart({ gebruiker }: { gebruiker: Gebruiker | null }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [fout, setFout] = useState("");
   const [zoekt, setZoekt] = useState(false);
 
-  // Alleen wat een cursist zelf kan doen; klassikale werkvormen horen op het digibord.
-  const teOefenen = exercises.filter((ex) => !isKlassikaal(ex));
   const volledig = code.length === 6;
 
   const start = async (e: React.FormEvent) => {
@@ -417,12 +410,6 @@ function CursistStart({
     } finally {
       setZoekt(false);
     }
-  };
-
-  const verrasMe = () => {
-    if (teOefenen.length === 0) return;
-    const keuze = teOefenen[Math.floor(Math.random() * teOefenen.length)];
-    router.push(`/oefen/${keuze.id}`);
   };
 
   return (
@@ -489,77 +476,6 @@ function CursistStart({
       </section>
 
       <HerhaalBlok />
-
-      {teOefenen.length > 0 ? (
-        <>
-          {/* Geen code? Dan kies je zelf je uitdaging. */}
-          <section className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex-1">
-              <h2 className="text-lg font-extrabold text-merk-900 tracking-tight">
-                Geen code? Kies zelf.
-              </h2>
-              <p className="text-sm text-slate-600">
-                {teOefenen.length} {teOefenen.length === 1 ? "oefening staat" : "oefeningen staan"}{" "}
-                klaar. Elke oefening zegt vooraf hoe lang ze duurt.
-              </p>
-            </div>
-
-            <button
-              onClick={verrasMe}
-              className="shrink-0 px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Shuffle className="w-4 h-4" />
-              <span>Verras me</span>
-            </button>
-          </section>
-
-          <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {teOefenen.map((ex, index) => {
-              const werkvorm = WERKVORMEN[ex.type];
-              const Icon = werkvorm.icon;
-
-              return (
-                <Link
-                  key={ex.id}
-                  href={`/oefen/${ex.id}`}
-                  style={{ animationDelay: `${Math.min(index, 5) * 50}ms` }}
-                  className="group u-rise bg-white rounded-2xl border border-slate-200 p-5 flex flex-col hover:border-merk hover:shadow-sm transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="w-9 h-9 rounded-xl bg-merk-50 text-merk-900 flex items-center justify-center shrink-0">
-                      <Icon className="w-4.5 h-4.5" />
-                    </span>
-                    <span className="text-xs font-bold text-slate-500">{werkvorm.label}</span>
-                  </div>
-
-                  <h3 className="font-bold text-base text-slate-900 leading-snug mb-2 line-clamp-2">
-                    {ex.title}
-                  </h3>
-
-                  <p className="text-sm text-slate-600 leading-relaxed line-clamp-2 mb-4 flex-1">
-                    {ex.description}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-slate-500 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      {geschatteDuur(ex)} · {inhoudSamenvatting(ex)}
-                    </span>
-                    <span className="text-sm font-bold text-merk-900 flex items-center gap-1">
-                      Oefenen
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </section>
-        </>
-      ) : (
-        <p className="text-sm text-slate-600 text-center">
-          Er staat nog geen oefening klaar. Vraag de code aan je leraar.
-        </p>
-      )}
 
       <Studietip plek="cursist-start" meer />
 

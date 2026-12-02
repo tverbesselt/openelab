@@ -28,8 +28,13 @@ export type CodeDoel = { soort: "oefening"; id: string } | { soort: "map"; id: s
 export interface Opslag {
   /* Materiaal */
 
-  /** Alles wat deze persoon mag zien: gedeeld met de organisatie plus eigen materiaal. */
-  zichtbareOefeningen(kijker: Eigenaar | null): Promise<Exercise[]>;
+  /**
+   * Het overzicht voor een leraar: wat gedeeld is met de organisatie plus het eigen
+   * materiaal, zonder de inhoud. Wie niet aangemeld is, krijgt niets.
+   */
+  zichtbareOefeningen(kijker: Eigenaar | null): Promise<OefeningKort[]>;
+  /** Het eigen materiaal met inhoud erbij, voor wie er vragen uit wil halen (opfrissen). */
+  eigenOefeningen(eigenaar: Eigenaar | null): Promise<Exercise[]>;
   oefening(id: string): Promise<Exercise | null>;
   /** Nieuw materiaal wegschrijven, elk met zijn eigen code. */
   maakOefeningen(nieuwe: Exercise[]): Promise<void>;

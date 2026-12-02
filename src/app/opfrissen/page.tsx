@@ -3,9 +3,8 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Eye, RefreshCw, History } from "lucide-react";
-import { useMateriaal } from "@/lib/opslag";
+import { useEigenOefeningen, useMateriaal } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { isEigenMateriaal } from "@/lib/labels";
 import { opfrisItems, kiesWillekeurig, type OpfrisItem } from "@/lib/opfrissen";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { Studietip } from "@/components/Studietip";
@@ -19,8 +18,8 @@ import { FunctiePoort } from "@/components/FunctiePoort";
 const AANTALLEN = [3, 5, 8];
 
 function OpfrissenPaginaInhoud() {
-  const { isLeraar, gebruiker } = useAuth();
-  const { oefeningen, mappen, laden } = useMateriaal();
+  const { isLeraar } = useAuth();
+  const { mappen, laden: mappenLaden } = useMateriaal();
 
   const [mapId, setMapId] = useState("alles");
   const [aantal, setAantal] = useState(3);
@@ -28,10 +27,9 @@ function OpfrissenPaginaInhoud() {
   const [index, setIndex] = useState(0);
   const [toont, setToont] = useState(false);
 
-  const eigen = useMemo(
-    () => oefeningen.filter((ex) => isEigenMateriaal(ex, gebruiker)),
-    [oefeningen, gebruiker]
-  );
+  // Vragen haal je uit de inhoud, en die zit niet in het overzicht: het eigen materiaal
+  // komt hier dus volledig binnen.
+  const { oefeningen: eigen, laden: eigenLaden } = useEigenOefeningen();
 
   /** Waar de vragen uit komen: één map, of al je eigen materiaal. */
   const bron = useMemo(() => {
@@ -49,6 +47,7 @@ function OpfrissenPaginaInhoud() {
     setToont(false);
   };
 
+  const laden = mappenLaden || eigenLaden;
   if (laden) return <div className="h-64" aria-hidden />;
 
   if (!isLeraar) {

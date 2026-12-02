@@ -3,7 +3,8 @@
 import { useCallback, useMemo } from "react";
 import { firebaseConfigured, getDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Herhaling, Lesmap } from "@/lib/types";
+import { Exercise, Herhaling, Lesmap, OefeningKort } from "@/lib/types";
+import { kortVan } from "@/lib/oefeningKort";
 import { maakLokaleDatabank } from "./lokaal";
 import { maakFirestoreDatabank } from "./firestore";
 import { maakOpslag } from "./opslag";
@@ -26,7 +27,8 @@ const kaleOpslag: Opslag = maakOpslag(
     : maakLokaleDatabank(
         () => (typeof window === "undefined" ? null : { opslagplaats: window.localStorage, bus: window }),
         () => import("@/lib/mockData").then((m) => m.voorbeeldmateriaal())
-      )
+      ),
+  kortVan
 );
 
 /**
@@ -34,13 +36,13 @@ const kaleOpslag: Opslag = maakOpslag(
  * volgende pagina die erom vraagt, haalt het dan opnieuw op (zie lib/gegevens.ts).
  */
 const VEROUDERT: Partial<Record<keyof Opslag, string[]>> = {
-  maakOefeningen: ["overzicht:"],
-  wijzigOefening: ["overzicht:", "oefening:"],
-  vervangOefening: ["overzicht:", "oefening:", "map:"],
-  herstelVorigeVersie: ["overzicht:", "oefening:", "map:"],
-  verwijderOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
-  herstelOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
-  wisOefening: ["overzicht:", "oefening:", "map:", "prullenbak:"],
+  maakOefeningen: ["overzicht:", "eigen:"],
+  wijzigOefening: ["overzicht:", "eigen:", "oefening:"],
+  vervangOefening: ["overzicht:", "eigen:", "oefening:", "map:"],
+  herstelVorigeVersie: ["overzicht:", "eigen:", "oefening:", "map:"],
+  verwijderOefening: ["overzicht:", "eigen:", "oefening:", "map:", "prullenbak:"],
+  herstelOefening: ["overzicht:", "eigen:", "oefening:", "map:", "prullenbak:"],
+  wisOefening: ["overzicht:", "eigen:", "oefening:", "map:", "prullenbak:"],
   maakMap: ["mappen:", "orgmappen:"],
   wijzigMap: ["mappen:", "orgmappen:", "map:"],
   verplaatsMap: ["mappen:", "orgmappen:", "map:"],
@@ -106,16 +108,17 @@ function useKijker() {
 }
 
 /**
- * Het materiaal dat de aangemelde persoon mag zien, plus zijn eigen mappen en, voor een
- * leraar, de mappen van de organisatie. Wacht tot de aanmelding bekend is, anders zou een
- * leraar eerst een lege bibliotheek zien.
+ * Het overzicht van het materiaal dat de aangemelde leraar mag zien, plus zijn eigen mappen
+ * en de mappen van de organisatie. Wacht tot de aanmelding bekend is, anders zou een leraar
+ * eerst een lege bibliotheek zien. Wie geen leraar is, krijgt geen overzicht: een cursist
+ * opent materiaal met een code.
  */
 export function useMateriaal() {
   const { wacht, kijker, wie, isLeraar } = useKijker();
   const { isAan } = useInstellingen();
 
-  const overzicht = useGegevens<Exercise[]>(wacht ? null : `overzicht:${wie}`, () =>
-    opslag.zichtbareOefeningen(kijker)
+  const overzicht = useGegevens<OefeningKort[]>(wacht ? null : `overzicht:${wie}`, () =>
+    isLeraar ? opslag.zichtbareOefeningen(kijker) : Promise.resolve([])
   );
   const eigen = useGegevens<Lesmap[]>(wacht ? null : `mappen:${wie}`, () => opslag.eigenMappen(kijker));
   // Cursisten mogen de lijst niet opvragen; zij krijgen een map via haar code.
@@ -144,6 +147,24 @@ export function useMateriaal() {
     setOefeningen: overzicht.zet,
     setMappen: eigen.zet,
     setOrgMappen: organisatie.zet,
+  };
+}
+
+/**
+ * Het eigen materiaal van de aangemelde leraar, met de inhoud erbij. Zwaarder dan het
+ * overzicht: alleen voor wie echt in de vragen moet kunnen, zoals opfrissen.
+ */
+export function useEigenOefeningen() {
+  const { wacht, kijker, wie, isLeraar } = useKijker();
+  const { isAan } = useInstellingen();
+  const eigen = useGegevens<Exercise[]>(wacht ? null : `eigen:${wie}`, () =>
+    isLeraar ? opslag.eigenOefeningen(kijker) : Promise.resolve([])
+  );
+  const oefeningen = eigen.data ?? GEEN;
+  return {
+    oefeningen: useMemo(() => oefeningen.filter((ex) => isAan(ex.type)), [oefeningen, isAan]),
+    laden: eigen.laden,
+    fout: eigen.fout ? LAADFOUT : null,
   };
 }
 

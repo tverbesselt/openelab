@@ -316,6 +316,17 @@ export interface OefeningBasis {
   verwijderdOp?: string;
 }
 
+/**
+ * Een oefening zoals ze in een lijst staat: alles behalve de inhoud, plus het aantal items.
+ * Lijsten (bibliotheek, start, mappen) werken hiermee; de volledige oefening haal je pas op
+ * als iemand ze opent. Staat in de verzameling `overzicht`, naast elke oefening.
+ */
+export type OefeningKort = OefeningBasis & {
+  type: ExerciseType;
+  /** Hoeveel items erin zitten (vragen, kaarten, ...), zoals de werkvorm ze telt. */
+  aantal: number;
+};
+
 /** Een oefening van één bepaalde werkvorm, bijvoorbeeld `OefeningVan<"quiz">`. */
 export type OefeningVan<T extends ExerciseType> = {
   [K in T]: OefeningBasis & { type: K; content: InhoudPerType[K] };
@@ -595,12 +606,6 @@ export interface Beheerder {
   toegevoegdDoor?: string;
   op?: string;
 }
-
-/**
- * Een oefening zoals ze in een lijst staat. Hier is dat de oefening zelf: de lijsten halen
- * het materiaal volledig op.
- */
-export type OefeningKort = Exercise;
 
 /** De vorige versie van een aangepaste oefening, met wanneer ze vervangen werd. */
 export interface VorigeVersie {

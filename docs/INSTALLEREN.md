@@ -125,3 +125,36 @@ FIREBASE_PROJECT_ID=<jouw-project-id> node scripts/backup/oefeningen.mjs
 ```
 
 De back-up komt in `backups/<datum-tijd>/` (staat in `.gitignore` zodat cursistantwoorden nooit in git belanden).
+
+---
+
+## 8. Bijwerken naar versie 2.0
+
+Versie 2.0 voegt een lichte lijst toe: naast elke oefening staat een regel zonder de vragen en antwoorden in de verzameling `overzicht`. De bibliotheek, de startpagina en de mappen lezen die lijst. De nieuwe regels geven een lijst van volledige oefeningen alleen nog aan de maker. Wie niet aangemeld is, kan geen lijst meer opvragen.
+
+Draait jouw school al versie 1? Werk dan bij in deze volgorde. Zo blijft de bibliotheek op elk moment gevuld.
+
+1. **Maak een back-up** (zie stap 7).
+2. **Vul het overzicht aan** voor het materiaal dat er al staat. Zonder `--schrijf` toont het script alleen wat het zou doen:
+
+   ```bash
+   FIREBASE_PROJECT_ID=<jouw-project-id> node scripts/overzicht/aanvullen.mjs
+   FIREBASE_PROJECT_ID=<jouw-project-id> node scripts/overzicht/aanvullen.mjs --schrijf
+   ```
+
+3. **Rol de nieuwe app uit** (zie stap 5).
+4. **Rol de nieuwe regels uit:**
+
+   ```bash
+   npx firebase deploy --only firestore:rules
+   ```
+
+5. **Draai het aanvulscript nog één keer** met `--schrijf`. Zo krijgt ook materiaal dat een leraar tussen stap 2 en stap 3 maakte, zijn regel.
+
+Het script mag je zo vaak draaien als je wil: een regel die al klopt, blijft staan.
+
+Wat verandert er voor gebruikers?
+
+- Een cursist ziet op de startpagina geen lijst van gedeeld materiaal meer. Hij opent een oefening of map met de code of QR-code van de leraar.
+- De bibliotheek is er alleen voor leraren.
+- In de demomodus (zonder Firebase) zet de browser het voorbeeldmateriaal één keer opnieuw klaar.

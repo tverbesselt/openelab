@@ -5,9 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { Presentation, Zap, Gauge, Trophy, LayoutDashboard, Brush } from "lucide-react";
 import { opslag, opslagGedeeld, useMateriaal } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { BordInstellingen, Exercise, LiveSessie, OefeningVan, WedstrijdInstellingen } from "@/lib/types";
-import { vanType } from "@/lib/oefeningInhoud";
-import { WERKVORMEN, isKlassikaal } from "@/lib/labels";
+import { BordInstellingen, Exercise, ExerciseType, LiveSessie, OefeningVan, WedstrijdInstellingen } from "@/lib/types";
+import { WERKVORMEN, inhoudSamenvatting, isKlassikaal } from "@/lib/labels";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { Studietip } from "@/components/Studietip";
 import { WedstrijdOpzet } from "@/werkvormen/quiz/wedstrijd/WedstrijdOpzet";
@@ -51,34 +50,45 @@ function LiveInhoud() {
   const [tekenKeuze, setTekenKeuze] = useState<OefeningVan<"tekenen"> | null>(null);
   const [tekenReeks, setTekenReeks] = useState<OefeningVan<"tekenen"> | null>(null);
 
-  useEffect(() => {
-    if (oefeningId && !gekozen) {
-      setGekozen(exercises.find((ex) => ex.id === oefeningId) ?? null);
+  /**
+   * Het overzicht bevat de inhoud niet: wie iets kiest of met een link binnenkomt, krijgt
+   * de volledige oefening pas dan.
+   */
+  const haalOp = async (id: string): Promise<Exercise | null> => {
+    try {
+      const ex = await opslag.oefening(id);
+      if (!ex) setFout("Dit materiaal bestaat niet meer.");
+      return ex;
+    } catch {
+      setFout("Het materiaal ophalen is niet gelukt. Kijk je verbinding na en probeer opnieuw.");
+      return null;
     }
-  }, [oefeningId, exercises, gekozen]);
+  };
 
-  // /live?wedstrijd=<id> opent meteen de instellingen voor die quiz.
-  useEffect(() => {
-    if (wedstrijdId && !wedstrijdKeuze && isAan("wedstrijd")) {
-      setWedstrijdKeuze(exercises.filter(vanType("quiz")).find((ex) => ex.id === wedstrijdId) ?? null);
-    }
-    // isAan volgt uit de instellingen; de URL is wat telt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wedstrijdId, exercises, wedstrijdKeuze]);
+  const kiesMateriaal = async (id: string) => setGekozen(await haalOp(id));
+  const kiesWedstrijd = async (id: string) => {
+    const ex = await haalOp(id);
+    if (ex?.type === "quiz") setWedstrijdKeuze(ex);
+  };
+  const kiesTekenen = async (id: string) => {
+    const ex = await haalOp(id);
+    if (ex?.type === "tekenen") setTekenKeuze(ex);
+  };
 
-  // /live?tekenen=<id> opent meteen de instellingen voor die reeks.
+  // /live?oefening=<id>, ?wedstrijd=<id> of ?tekenen=<id> opent meteen dat materiaal.
   useEffect(() => {
-    if (tekenenId && !tekenKeuze && isAan("tekenen")) {
-      setTekenKeuze(exercises.filter(vanType("tekenen")).find((ex) => ex.id === tekenenId) ?? null);
-    }
+    if (!isLeraar) return;
+    if (oefeningId) kiesMateriaal(oefeningId);
+    if (wedstrijdId && isAan("wedstrijd")) kiesWedstrijd(wedstrijdId);
+    if (tekenenId && isAan("tekenen")) kiesTekenen(tekenenId);
+    // De URL is wat telt; isAan volgt uit de instellingen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tekenenId, exercises, tekenKeuze]);
+  }, [oefeningId, wedstrijdId, tekenenId, isLeraar]);
 
   const klassikaal = exercises.filter(isKlassikaal);
-  const tekenreeksen = exercises
-    .filter(vanType("tekenen"))
-    .filter((ex) => ex.content.tekenopdrachten.length > 0);
-  const quizzen = exercises.filter(vanType("quiz")).filter((ex) => ex.content.questions.length > 0);
+  const metInhoud = (type: ExerciseType) => exercises.filter((ex) => ex.type === type && ex.aantal > 0);
+  const tekenreeksen = metInhoud("tekenen");
+  const quizzen = metInhoud("quiz");
 
   const start = async (nieuw: LiveSessie) => {
     if (bezig) return;
@@ -361,13 +371,13 @@ function LiveInhoud() {
               uitleg="Speel een quiz klassikaal, met bijnamen, punten en een podium. Standaard zonder tijdsdruk, en na elke vraag eerst de uitleg. Handig om een les te openen of af te sluiten."
               oefeningen={quizzen}
               icon={Trophy}
-              regel={(ex) => `${ex.content.questions.length} vragen`}
+              regel={inhoudSamenvatting}
               leeg={{
                 tekst: "Je hebt nog geen quiz om mee te spelen.",
                 knop: "Maak een quiz",
                 href: "/maken?vorm=quiz",
               }}
-              onKies={setWedstrijdKeuze}
+              onKies={(ex) => kiesWedstrijd(ex.id)}
             />
           )}
 
@@ -378,13 +388,13 @@ function LiveInhoud() {
               uitleg="De klas krijgt alleen een naam, bijvoorbeeld een logo of een vlag, en tekent het uit het geheugen. Daarna toon jij het origineel en vergelijken jullie samen."
               oefeningen={tekenreeksen}
               icon={Brush}
-              regel={(ex) => `${ex.content.tekenopdrachten.length} afbeeldingen`}
+              regel={inhoudSamenvatting}
               leeg={{
                 tekst: "Je hebt nog geen reeks om te tekenen.",
                 knop: "Maak een tekenreeks",
                 href: "/maken?vorm=tekenen",
               }}
-              onKies={setTekenKeuze}
+              onKies={(ex) => kiesTekenen(ex.id)}
             />
           )}
 
@@ -398,7 +408,7 @@ function LiveInhoud() {
               knop: "Nieuwe oefening maken",
               href: "/maken",
             }}
-            onKies={setGekozen}
+            onKies={(ex) => kiesMateriaal(ex.id)}
           />
 
           {gebruiker && <EerdereSessies hostId={gebruiker.id} onOpen={heropen} />}

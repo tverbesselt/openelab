@@ -2,6 +2,7 @@ import type {
   Beheerder,
   BordItem,
   Exercise,
+  OefeningKort,
   Herhaling,
   Inzending,
   Lesmap,
@@ -24,6 +25,7 @@ import type { Opslag, CodeDoel } from "./types";
  *
  * Verzamelingen (zie firestore.rules voor wie wat mag):
  *   oefeningen/{id}                 het materiaal zelf
+ *   overzicht/{id}                  dezelfde oefening zonder inhoud, voor de lijsten van leraren
  *   oefeningen/{id}/inzendingen/{id} exit tickets, alleen leesbaar voor de maker
  *   oefeningen/{id}/resultaten/{id} anonieme quizresultaten, alleen voor de maker
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
@@ -43,6 +45,7 @@ import type { Opslag, CodeDoel } from "./types";
  */
 
 const OEFENINGEN = "oefeningen";
+const OVERZICHT = "overzicht";
 const MAPPEN = "mappen";
 const CODES = "codes";
 const SESSIES = "sessies";
@@ -78,9 +81,13 @@ function alsMap({ id, data }: Document<Lesmap>): Lesmap {
 
 const codePad = (code: string) => `${CODES}/${code.toUpperCase()}`;
 
-export function maakOpslag(db: Databank): Opslag {
-  const oefeningen = async (waar: Waar[]) =>
-    (await db.lijst<Exercise>(OEFENINGEN, waar)).map(alsOefening);
+/**
+ * `kortVan` maakt van een oefening haar regel in het overzicht. De opslag krijgt die functie
+ * mee, omdat alleen het register van de werkvormen weet hoe je de items telt.
+ */
+export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort): Opslag {
+  const overzicht = async (waar: Waar[]) =>
+    (await db.lijst<OefeningKort>(OVERZICHT, waar)).map(({ id, data }) => ({ ...data, id }));
   const mappen = async (waar: Waar[]) => (await db.lijst<Lesmap>(MAPPEN, waar)).map(alsMap);
   const gegevens = async <T>(verzameling: string, waar?: Waar[]) =>
     (await db.lijst<T>(verzameling, waar)).map((document) => document.data);
@@ -108,7 +115,10 @@ export function maakOpslag(db: Databank): Opslag {
       wisAllesAlsHetMag(`${pad}/resultaten`),
       wisAllesAlsHetMag(`${pad}/versies`),
     ]);
-    const acties: Schrijfactie[] = [{ soort: "wis", pad }];
+    const acties: Schrijfactie[] = [
+      { soort: "wis", pad },
+      { soort: "wis", pad: `${OVERZICHT}/${id}` },
+    ];
     if (bestaand?.shareCode) acties.push({ soort: "wis", pad: codePad(bestaand.shareCode) });
     await db.schrijf(...acties);
   };
@@ -117,18 +127,27 @@ export function maakOpslag(db: Databank): Opslag {
     /* Materiaal */
 
     async zichtbareOefeningen(kijker) {
+      // Het overzicht is er alleen voor wie aangemeld is; de regels eisen een leraar.
+      if (!kijker?.id) return [];
       // Twee gerichte vragen in plaats van één brede: de regels laten geen lijst toe die
       // ook privé materiaal van collega's zou bevatten.
-      const vragen = [oefeningen([["visibility", "organisatie"]])];
-      if (kijker?.id) vragen.push(oefeningen([["creatorId", kijker.id]]));
-      const resultaten = await Promise.all(vragen);
+      const resultaten = await Promise.all([
+        overzicht([["visibility", "organisatie"]]),
+        overzicht([["creatorId", kijker.id]]),
+      ]);
 
-      const perId = new Map<string, Exercise>();
+      const perId = new Map<string, OefeningKort>();
       for (const lijst of resultaten) {
         for (const ex of lijst) perId.set(ex.id, ex);
       }
       // Wat in de prullenbak zit, staat in geen enkele lijst.
       return nieuwsteEerst([...perId.values()].filter((ex) => !ex.verwijderdOp));
+    },
+
+    async eigenOefeningen(eigenaar) {
+      if (!eigenaar?.id) return [];
+      const lijst = await db.lijst<Exercise>(OEFENINGEN, [["creatorId", eigenaar.id]]);
+      return nieuwsteEerst(lijst.map(alsOefening).filter((ex) => !ex.verwijderdOp));
     },
 
     async oefening(id) {
@@ -140,6 +159,7 @@ export function maakOpslag(db: Databank): Opslag {
       await db.schrijf(
         ...nieuwe.flatMap((ex): Schrijfactie[] => [
           { soort: "zet", pad: `${OEFENINGEN}/${ex.id}`, data: ex },
+          { soort: "zet", pad: `${OVERZICHT}/${ex.id}`, data: kortVan(ex) },
           {
             soort: "zet",
             pad: codePad(ex.shareCode),
@@ -150,7 +170,15 @@ export function maakOpslag(db: Databank): Opslag {
     },
 
     async wijzigOefening(id, wijziging) {
-      await db.schrijf({ soort: "wijzig", pad: `${OEFENINGEN}/${id}`, data: wijziging });
+      const pad = `${OEFENINGEN}/${id}`;
+      const bestaand = await db.lees<Exercise>(pad);
+      if (!bestaand) return;
+      // De regel in het overzicht volgt altijd mee, en staat er ook als ze nog ontbrak.
+      const nieuw = alsOefening({ id, data: { ...bestaand, ...wijziging } as Exercise });
+      await db.schrijf(
+        { soort: "wijzig", pad, data: wijziging },
+        { soort: "zet", pad: `${OVERZICHT}/${id}`, data: kortVan(nieuw) }
+      );
     },
 
     async vervangOefening(oefening) {
@@ -163,7 +191,8 @@ export function maakOpslag(db: Databank): Opslag {
       await db.schrijf(
         // Wat er stond, blijft één aanpassing lang bewaard: zo is een vergissing terug te draaien.
         { soort: "zet", pad: `${pad}/versies/vorige`, data: vorige },
-        { soort: "zet", pad, data: oefening }
+        { soort: "zet", pad, data: oefening },
+        { soort: "zet", pad: `${OVERZICHT}/${oefening.id}`, data: kortVan(alsOefening({ id: oefening.id, data: oefening })) }
       );
     },
 
@@ -191,7 +220,8 @@ export function maakOpslag(db: Databank): Opslag {
       const vorige: VorigeVersie = { oefening: { ...nu, id }, bewaardOp: new Date().toISOString() };
       await db.schrijf(
         { soort: "zet", pad: `${pad}/versies/vorige`, data: vorige },
-        { soort: "zet", pad, data: terug }
+        { soort: "zet", pad, data: terug },
+        { soort: "zet", pad: `${OVERZICHT}/${id}`, data: kortVan(alsOefening({ id, data: terug })) }
       );
       return alsOefening({ id, data: terug });
     },
@@ -200,14 +230,23 @@ export function maakOpslag(db: Databank): Opslag {
       const pad = `${OEFENINGEN}/${id}`;
       const bestaand = await db.lees<Exercise>(pad);
       if (!bestaand) return;
-      await db.schrijf({ soort: "wijzig", pad, data: { verwijderdOp: new Date().toISOString() } });
+      const verwijderdOp = new Date().toISOString();
+      await db.schrijf(
+        { soort: "wijzig", pad, data: { verwijderdOp } },
+        { soort: "zet", pad: `${OVERZICHT}/${id}`, data: kortVan(alsOefening({ id, data: { ...bestaand, verwijderdOp } })) }
+      );
     },
 
     async herstelOefening(id) {
       const pad = `${OEFENINGEN}/${id}`;
       const bestaand = await db.lees<Exercise>(pad);
       if (!bestaand) throw new Error("Deze oefening bestaat niet meer.");
-      await db.schrijf({ soort: "wijzig", pad, weg: ["verwijderdOp"] });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- het veld verdwijnt
+      const { verwijderdOp, ...terug } = bestaand;
+      await db.schrijf(
+        { soort: "wijzig", pad, weg: ["verwijderdOp"] },
+        { soort: "zet", pad: `${OVERZICHT}/${id}`, data: kortVan(alsOefening({ id, data: terug as Exercise })) }
+      );
     },
 
     wisOefening,
@@ -215,14 +254,14 @@ export function maakOpslag(db: Databank): Opslag {
     async prullenbak(kijker, alsBeheerder) {
       if (!kijker?.id) return [];
       const resultaten = await Promise.all([
-        oefeningen([["creatorId", kijker.id]]),
-        alsBeheerder ? oefeningen([["visibility", "organisatie"]]) : Promise.resolve([]),
+        overzicht([["creatorId", kijker.id]]),
+        alsBeheerder ? overzicht([["visibility", "organisatie"]]) : Promise.resolve([]),
       ]);
-      const perId = new Map<string, Exercise>();
+      const perId = new Map<string, OefeningKort>();
       for (const lijst of resultaten) {
         for (const ex of lijst) if (ex.verwijderdOp) perId.set(ex.id, ex);
       }
-      const blijft: Exercise[] = [];
+      const blijft: OefeningKort[] = [];
       for (const ex of perId.values()) {
         if (isVerlopen(ex.verwijderdOp!)) await wisOefening(ex.id).catch(() => {});
         else blijft.push(ex);

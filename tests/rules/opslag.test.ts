@@ -5,6 +5,7 @@
  * Zo blijkt dat wat de opslag wegschrijft ook is wat de regels toelaten.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { kortVan } from "@/lib/oefeningKort";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { doc, getDoc } from "firebase/firestore";
 import { maakOpslag } from "../../src/lib/opslag/opslag";
@@ -48,7 +49,7 @@ beforeEach(async () => {
 function als(wie: Persoon): Opslag {
   // Eén verbinding per persoon: een batch en haar documenten moeten uit dezelfde komen.
   const verbinding = db(omgeving, wie);
-  return maakOpslag(maakFirestoreDatabank(() => verbinding));
+  return maakOpslag(maakFirestoreDatabank(() => verbinding), kortVan);
 }
 
 const LERAAR = { id: UID.leraar, naam: "Alex De Vries" };
@@ -85,6 +86,19 @@ describe("materiaal", () => {
 
     await leraar.wijzigOefening("a", { title: "Hoofdsteden van Europa" });
     expect((await leraar.oefening("a"))?.title).toBe("Hoofdsteden van Europa");
+
+    // Het overzicht volgt mee, zonder de inhoud; een cursist of wie niet aangemeld is, krijgt het niet.
+    const collega = als("collega");
+    const [regel] = await collega.zichtbareOefeningen({ id: UID.collega, naam: "Jan" });
+    expect(regel.title).toBe("Hoofdsteden van Europa");
+    expect("content" in regel).toBe(false);
+    await expect(als("cursist").zichtbareOefeningen({ id: UID.cursist, naam: "Cursist" })).rejects.toThrow();
+    expect(await cursist.zichtbareOefeningen(null)).toEqual([]);
+
+    // Privé zetten haalt de oefening uit het overzicht van de collega.
+    await leraar.wijzigOefening("a", { visibility: "prive" });
+    expect(await collega.zichtbareOefeningen({ id: UID.collega, naam: "Jan" })).toEqual([]);
+    expect((await leraar.eigenOefeningen(LERAAR)).map((ex) => ex.id).sort()).toEqual(["a", "b"]);
 
     // Naar de prullenbak: uit de lijsten, terug te zetten, en daarna voorgoed weg.
     await leraar.verwijderOefening("a");

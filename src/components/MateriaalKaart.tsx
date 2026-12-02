@@ -18,7 +18,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
-import { Exercise, OefeningKort } from "@/lib/types";
+import { OefeningKort } from "@/lib/types";
 import {
   WERKVORMEN,
   ZICHTBAARHEID,
@@ -29,7 +29,7 @@ import {
 import { kanAanpassen, klassikaleStart } from "@/werkvormen/register";
 
 interface MateriaalKaartProps {
-  ex: Exercise;
+  ex: OefeningKort;
   /** Toont de leraaracties (delen, klassikaal starten, ordenen). */
   isLeraar: boolean;
   isEigen?: boolean;
@@ -40,10 +40,10 @@ interface MateriaalKaartProps {
   magBeheren?: boolean;
   /** Namen van de mappen waarin dit materiaal zit. */
   mapNamen?: string[];
-  onDelen: (ex: Exercise) => void;
-  onKopieer?: (ex: Exercise) => void;
+  onDelen: (ex: OefeningKort) => void;
+  onKopieer?: (ex: OefeningKort) => void;
   onVerwijder?: (id: string) => void;
-  onInMap?: (ex: Exercise) => void;
+  onInMap?: (ex: OefeningKort) => void;
   /** Alleen voor een beheerder, bij materiaal dat met de organisatie gedeeld is. */
   onInOrganisatiemap?: (ex: OefeningKort) => void;
   onZichtbaarheid?: (ex: OefeningKort) => void;
@@ -77,7 +77,7 @@ export function MateriaalKaart({
   const start = klassikaleStart(ex);
   const { isAan } = useInstellingen();
   // Een Eenvoudige quiz kan ook klassikaal, als Quizwedstrijd.
-  const alsWedstrijd = ex.type === "quiz" && (ex.content.questions?.length ?? 0) > 0 && isAan("wedstrijd");
+  const alsWedstrijd = ex.type === "quiz" && ex.aantal > 0 && isAan("wedstrijd");
   const zichtbaarheid = ZICHTBAARHEID[ex.visibility];
 
   return (

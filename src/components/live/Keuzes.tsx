@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Play, type LucideIcon } from "lucide-react";
-import type { Exercise } from "@/lib/types";
+import type { Exercise, OefeningKort } from "@/lib/types";
 import { WERKVORMEN } from "@/lib/labels";
 import { vraagVan } from "./sessie";
 
@@ -42,7 +42,7 @@ export function SnelStartKnop({
  * Een groep op het keuzescherm: een kop, en daaronder het materiaal van de leraar dat zo
  * gespeeld kan worden. Is er nog niets, dan staat er een knop om het te maken.
  */
-export function MateriaalSectie<T extends Exercise>({
+export function MateriaalSectie({
   titel,
   uitleg,
   oefeningen,
@@ -54,15 +54,15 @@ export function MateriaalSectie<T extends Exercise>({
 }: {
   titel: string;
   uitleg?: string;
-  oefeningen: T[];
+  oefeningen: OefeningKort[];
   /** Eén icoon voor de hele groep, of het icoon van de werkvorm als dit ontbreekt. */
   icon?: LucideIcon;
   /** Het icoon rechts in de rij. */
   einde?: LucideIcon;
   /** De tweede regel van een rij, voor de naam van de maker. */
-  regel: (oefening: T) => string;
+  regel: (oefening: OefeningKort) => string;
   leeg: { tekst: string; knop: string; href: string };
-  onKies: (oefening: T) => void;
+  onKies: (oefening: OefeningKort) => void;
 }) {
   return (
     <section>

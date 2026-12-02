@@ -91,8 +91,10 @@ service cloud.firestore {
     match /oefeningen/{id} {
       // Wie de link of de code heeft, mag oefenen. Ook zonder account.
       allow get: if true;
-      // Lijsten: alleen wat gedeeld is met de organisatie, of wat van jou is.
-      allow list: if resource.data.visibility == 'organisatie' || isEigenaar(resource.data);
+      // Een lijst van volledige oefeningen krijgt alleen de maker, van zijn eigen materiaal.
+      // Wat gedeeld is met de organisatie, vind je in het overzicht hieronder: zonder de
+      // vragen en antwoorden, en alleen voor leraren.
+      allow list: if isEigenaar(resource.data);
 
       allow create: if isLeraar() && geldigMateriaal(request.resource.data);
       // De maker past zijn eigen materiaal aan. Een beheerder past gedeeld materiaal aan en
@@ -143,6 +145,38 @@ service cloud.firestore {
           && tekst(request.resource.data.op, 40);
         allow update: if false;
       }
+    }
+
+    /* ── Overzicht: elke oefening zonder haar inhoud, voor de lijsten van leraren ── */
+    // De bibliotheek, de startpagina en de mappen tonen honderden oefeningen. Ze lezen dit
+    // overzicht en niet de oefeningen zelf: dat is licht, en de vragen en antwoorden komen
+    // niet in een lijst terecht. Cursisten hebben het niet nodig: zij openen één oefening
+    // of map met een code.
+    match /overzicht/{id} {
+      function oefeningErna() {
+        return getAfter(/databases/$(database)/documents/oefeningen/$(id)).data;
+      }
+      // De regel hoort bij een bestaande oefening van dezelfde maker en zegt hetzelfde over
+      // wie ze mag zien. De inhoud zelf staat er nooit in.
+      function geldigeRegel(data) {
+        return geldigeVelden(data)
+          && !('content' in data)
+          && data.aantal is int
+          && data.aantal >= 0
+          && oefeningErna().creatorId == data.creatorId
+          && oefeningErna().visibility == data.visibility;
+      }
+      allow read: if isLeraar()
+        && (resource.data.visibility == 'organisatie' || isEigenaar(resource.data));
+      // Wie de oefening mag schrijven, schrijft ook haar regel: de maker, of een beheerder
+      // bij gedeeld materiaal.
+      allow create: if isLeraar()
+        && (request.resource.data.creatorId == request.auth.uid || beheertGedeeld(request.resource.data))
+        && geldigeRegel(request.resource.data);
+      allow update: if isLeraar()
+        && (isEigenaar(resource.data) || beheertGedeeld(resource.data))
+        && geldigeRegel(request.resource.data);
+      allow delete: if isLeraar() && (isEigenaar(resource.data) || beheertGedeeld(resource.data));
     }
 
     /* ── Mappen ──────────────────────────────────────────────────────────── */

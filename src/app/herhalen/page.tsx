@@ -129,10 +129,10 @@ function HerhalenPaginaInhoud() {
               : "Vandaag staat er niets klaar."}
         </p>
         <Link
-          href="/bibliotheek"
+          href="/"
           className="inline-flex px-4 py-2.5 rounded-xl bg-merk-800 hover:bg-merk-900 text-white font-bold text-sm transition-colors"
         >
-          Naar de oefeningen
+          Naar start
         </Link>
       </div>
     );

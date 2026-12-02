@@ -1,4 +1,5 @@
 import { Exercise, Lesmap } from "./types";
+import { kortVan } from "@/lib/oefeningKort";
 import { WERKVORM_LIJST } from "@/werkvormen/register";
 
 /*
@@ -46,7 +47,12 @@ export async function voorbeeldmateriaal(): Promise<Record<string, Record<string
   }
   const perId = <T extends { id: string }>(lijst: T[]) =>
     Object.fromEntries(lijst.map((item) => [item.id, item as unknown as Record<string, unknown>]));
-  return { oefeningen: perId(oefeningen), mappen: perId(mappen), codes };
+  return {
+    oefeningen: perId(oefeningen),
+    overzicht: perId(oefeningen.map(kortVan)),
+    mappen: perId(mappen),
+    codes,
+  };
 }
 
 export const INITIAL_MAPPEN: Lesmap[] = [

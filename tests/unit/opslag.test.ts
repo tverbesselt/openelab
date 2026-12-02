@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { kortVan } from "@/lib/oefeningKort";
 import { maakOpslag } from "../../src/lib/opslag/opslag";
 import { maakLokaleDatabank, type Zaad } from "../../src/lib/opslag/lokaal";
 import type { Opslag } from "../../src/lib/opslag/types";
@@ -85,7 +86,7 @@ let opslag: Opslag;
 
 function nieuweOpslag(zaad?: () => Promise<Zaad>): Opslag {
   const omgeving = { opslagplaats: geheugen(), bus: new EventTarget() };
-  return maakOpslag(maakLokaleDatabank(() => omgeving, zaad));
+  return maakOpslag(maakLokaleDatabank(() => omgeving, zaad), kortVan);
 }
 
 beforeEach(() => {
@@ -109,6 +110,7 @@ describe("materiaal", () => {
 
     expect((await opslag.zichtbareOefeningen(LERAAR)).map((ex) => ex.id)).toEqual(["b"]);
     expect((await opslag.prullenbak(LERAAR, false)).map((ex) => ex.id)).toEqual(["a"]);
+    expect((await opslag.eigenOefeningen(LERAAR)).map((ex) => ex.id)).toEqual(["b"]);
     // De oefening en haar code bestaan nog; de oefenpagina toont dat ze weg is.
     expect((await opslag.oefening("a"))?.verwijderdOp).toBeTruthy();
     expect(await opslag.viaCode("codea")).toEqual({ soort: "oefening", id: "a" });
@@ -186,7 +188,38 @@ describe("materiaal", () => {
 
     const voorLeraar = await opslag.zichtbareOefeningen(LERAAR);
     expect(voorLeraar.map((ex) => ex.id)).toEqual(["eigen", "gedeeld"]);
-    expect((await opslag.zichtbareOefeningen(null)).map((ex) => ex.id)).toEqual(["gedeeld"]);
+    // Het overzicht is er alleen voor wie aangemeld is.
+    expect(await opslag.zichtbareOefeningen(null)).toEqual([]);
+  });
+
+  it("het overzicht bevat de inhoud niet, wel het aantal items", async () => {
+    await opslag.maakOefeningen([oefening("a")]);
+    const [regel] = await opslag.zichtbareOefeningen(LERAAR);
+    expect("content" in regel).toBe(false);
+    expect(regel.aantal).toBe(kortVan(oefening("a")).aantal);
+    expect(regel.title).toBe("Oefening a");
+  });
+
+  it("het overzicht volgt een wijziging, en verdwijnt met de oefening", async () => {
+    await opslag.maakOefeningen([oefening("a", { visibility: "prive" })]);
+    expect(await opslag.zichtbareOefeningen(COLLEGA)).toEqual([]);
+
+    await opslag.wijzigOefening("a", { visibility: "organisatie", title: "Nieuwe titel" });
+    expect((await opslag.zichtbareOefeningen(COLLEGA)).map((ex) => ex.title)).toEqual(["Nieuwe titel"]);
+
+    await opslag.verwijderOefening("a");
+    expect(await opslag.zichtbareOefeningen(LERAAR)).toEqual([]);
+  });
+
+  it("geeft het eigen materiaal met inhoud, zonder dat van een collega", async () => {
+    await opslag.maakOefeningen([
+      oefening("eigen", { visibility: "prive" }),
+      oefening("collega", { creatorId: COLLEGA.id, creatorName: COLLEGA.naam }),
+    ]);
+    const eigen = await opslag.eigenOefeningen(LERAAR);
+    expect(eigen.map((ex) => ex.id)).toEqual(["eigen"]);
+    expect("content" in eigen[0]).toBe(true);
+    expect(await opslag.eigenOefeningen(null)).toEqual([]);
   });
 
   it("vult bij het inlezen de inhoud aan die een oud document mist", async () => {
@@ -220,9 +253,9 @@ describe("materiaal", () => {
     expect(gelezen?.title).toBe("Aangepast");
     expect(gelezen?.cover).toBeUndefined();
     expect(await opslag.viaCode("codea")).toEqual({ soort: "oefening", id: "a" });
-    // De lijst van de leraar toont de nieuwe versie.
+    // Het overzicht volgt mee, met het nieuwe aantal.
     const [regel] = await opslag.zichtbareOefeningen(LERAAR);
-    expect(regel.title).toBe("Aangepast");
+    expect(regel).toMatchObject({ title: "Aangepast", aantal: 1 });
   });
 
   it("weigert een aanpassing die de code zou veranderen of een gewiste oefening terugzet", async () => {
@@ -469,27 +502,28 @@ describe("het voorbeeldmateriaal van de demo", () => {
       const ex = oefening("voorbeeld");
       return {
         oefeningen: { voorbeeld: ex as unknown as Record<string, unknown> },
+        overzicht: { voorbeeld: kortVan(ex) as unknown as Record<string, unknown> },
         codes: { CODEVOORBEELD: { soort: "oefening", doelId: "voorbeeld" } },
       };
     };
     const omgeving = { opslagplaats: geheugen(), bus: new EventTarget() };
-    const eerste = maakOpslag(maakLokaleDatabank(() => omgeving, zaad));
+    const eerste = maakOpslag(maakLokaleDatabank(() => omgeving, zaad), kortVan);
 
-    expect((await eerste.zichtbareOefeningen(null)).map((ex) => ex.id)).toEqual(["voorbeeld"]);
+    expect((await eerste.zichtbareOefeningen(LERAAR)).map((ex) => ex.id)).toEqual(["voorbeeld"]);
     expect(await eerste.viaCode("codevoorbeeld")).toEqual({ soort: "oefening", id: "voorbeeld" });
     await eerste.verwijderOefening("voorbeeld");
 
     // Een nieuw tabblad of een herlaadde pagina: dezelfde browseropslag, een nieuwe databank.
-    const tweede = maakOpslag(maakLokaleDatabank(() => omgeving, zaad));
-    expect(await tweede.zichtbareOefeningen(null)).toEqual([]);
+    const tweede = maakOpslag(maakLokaleDatabank(() => omgeving, zaad), kortVan);
+    expect(await tweede.zichtbareOefeningen(LERAAR)).toEqual([]);
     expect(geladen).toBe(1);
   });
 
   it("doet niets op de server, waar geen browseropslag is", async () => {
-    const opServer = maakOpslag(maakLokaleDatabank(() => null));
+    const opServer = maakOpslag(maakLokaleDatabank(() => null), kortVan);
     await opServer.maakOefeningen([oefening("a")]);
     expect(await opServer.oefening("a")).toBeNull();
-    expect(await opServer.zichtbareOefeningen(null)).toEqual([]);
+    expect(await opServer.zichtbareOefeningen(LERAAR)).toEqual([]);
   });
 });
 

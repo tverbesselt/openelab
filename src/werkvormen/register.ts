@@ -90,8 +90,8 @@ export function aantalItems(ex: Exercise): number {
  * Waar deze oefening klassikaal start, en welke schakelaar in Beheer dat moet toelaten.
  * Geeft niets terug voor een werkvorm die niet op het digibord gespeeld wordt.
  */
-export function klassikaleStart(ex: Exercise): { href: string; functie: FunctieId } | null {
-  const { klassikaal } = werkvormVan(ex);
+export function klassikaleStart(ex: { id: string; type: ExerciseType }): { href: string; functie: FunctieId } | null {
+  const { klassikaal } = WERKVORMEN[ex.type] as unknown as Werkvorm;
   if (!klassikaal) return null;
   return {
     href: `/live?${klassikaal.parameter}=${ex.id}`,

@@ -1,5 +1,6 @@
 import { Lock, Building2, History, Presentation, AudioLines, type LucideIcon } from "lucide-react";
 import { DidacticGoal, Exercise, ExerciseType, Lesmap, OefeningKort, Zichtbaarheid } from "./types";
+import { aantalVan } from "@/lib/oefeningKort";
 import { WERKVORMEN, WERKVORM_LIJST, aantalItems } from "@/werkvormen/register";
 
 /**
@@ -172,21 +173,21 @@ export const ZICHTBAARHEID: Record<
 /* ── Helpers ───────────────────────────────────────────────────────────── */
 
 /** Aantal items in een oefening, plus het juiste woord erbij. */
-export function inhoudSamenvatting(ex: Exercise): string {
-  const aantal = aantalItems(ex);
+export function inhoudSamenvatting(ex: Exercise | OefeningKort): string {
+  const aantal = aantalVan(ex);
   const [enkel, meer] = WERKVORMEN[ex.type].eenheid;
   return `${aantal} ${aantal === 1 ? enkel : meer}`;
 }
 
 /** "± 3 min" — geeft de cursist vooraf zicht op wat hij aangaat. */
-export function geschatteDuur(ex: Exercise): string {
-  const seconden = aantalItems(ex) * WERKVORMEN[ex.type].secondenPerItem;
+export function geschatteDuur(ex: Exercise | OefeningKort): string {
+  const seconden = aantalVan(ex) * WERKVORMEN[ex.type].secondenPerItem;
   const minuten = Math.max(1, Math.round(seconden / 60));
   return `± ${minuten} min`;
 }
 
 /** Draait deze werkvorm klassikaal op het digibord? */
-export function isKlassikaal(ex: Exercise): boolean {
+export function isKlassikaal(ex: { type: ExerciseType }): boolean {
   return WERKVORMEN[ex.type].waar === "klas";
 }
 
@@ -209,7 +210,7 @@ function isVan(
 }
 
 /** Materiaal dat de leraar zelf maakte of kopieerde. */
-export function isEigenMateriaal(ex: Exercise, eigenaar: Eigenaar | null | undefined): boolean {
+export function isEigenMateriaal(ex: Exercise | OefeningKort, eigenaar: Eigenaar | null | undefined): boolean {
   return isVan(ex, eigenaar);
 }
 
@@ -234,10 +235,10 @@ export function isEigenMap(map: Lesmap, eigenaar: Eigenaar | null | undefined): 
  * Wat deze persoon in de bibliotheek te zien krijgt: alles wat met de organisatie
  * gedeeld is, plus het eigen materiaal. Privé materiaal van een collega blijft weg.
  */
-export function zichtbaarVoor(
-  oefeningen: Exercise[],
+export function zichtbaarVoor<T extends Exercise | OefeningKort>(
+  oefeningen: T[],
   eigenaar: Eigenaar | null | undefined
-): Exercise[] {
+): T[] {
   return oefeningen.filter(
     (ex) => ex.visibility === "organisatie" || isEigenMateriaal(ex, eigenaar)
   );
@@ -340,7 +341,7 @@ export function organisatieBoom(orgMappen: Lesmap[]): { map: Lesmap; diepte: num
  * Past deze oefening in een organisatiemap? Alleen wat met heel de school gedeeld is:
  * privé materiaal zou er voor collega's als een gat in de map staan.
  */
-export function pastInOrganisatiemap(ex: Exercise): boolean {
+export function pastInOrganisatiemap(ex: Exercise | OefeningKort): boolean {
   return ex.visibility === "organisatie";
 }
 

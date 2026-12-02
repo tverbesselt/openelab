@@ -24,7 +24,7 @@ import {
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Lesmap } from "@/lib/types";
+import { Exercise, Lesmap, OefeningKort } from "@/lib/types";
 import {
   WERKVORMEN,
   inhoudSamenvatting,
@@ -45,7 +45,7 @@ import { GeenVerbinding, Melding } from "@/components/Melding";
 /** De map en wat erin zit, samen opgehaald. */
 interface MapMetInhoud {
   map: Lesmap | null;
-  inhoudPerId: Record<string, Exercise>;
+  inhoudPerId: Record<string, Exercise | OefeningKort>;
 }
 
 const GEEN_INHOUD: MapMetInhoud["inhoudPerId"] = {};
