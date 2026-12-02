@@ -14,7 +14,7 @@ const MAX_OPTIES = 6;
 const MIN_DELEN = 2;
 const MAX_DELEN = 8;
 
-/** De tijden die je per vraag kunt kiezen, zoals in Kahoot. */
+/** De tijden die je per vraag kunt kiezen. */
 const TIJDEN = [5, 10, 20, 30, 45, 60, 90, 120, 180, 240];
 
 const PUNTEN: { waarde: 0 | 1 | 2; label: string }[] = [

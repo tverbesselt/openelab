@@ -85,7 +85,7 @@ export function antwoordJuist(antwoord: WedstrijdAntwoord | undefined, vraag: We
   if (!antwoord || vraag.bron.type === "dia") return false;
   if (vraag.bron.type === "typ") return isTypAntwoordJuist(antwoord.tekst ?? "", vraag.bron.antwoorden);
   if (vraag.bron.type === "volgorde") return isJuisteVolgorde(antwoord.keuze ?? [], vraag.juist);
-  // Eén antwoord kiezen, maar meer dan één is goed (zoals in Kahoot, of een peiling waar
+  // Eén antwoord kiezen, maar meer dan één is goed (of een peiling waar
   // elk antwoord telt): elk juist antwoord volstaat.
   if (vraag.bron.type !== "multiple_response") {
     const keuze = antwoord.keuze ?? [];
@@ -146,7 +146,7 @@ export function juisteTekstVan(vraag: WedstrijdVraag): string {
 /**
  * Punten voor één antwoord, zonder reeksbonus.
  *  - rustig: 1000 voor juist, snelheid telt niet;
- *  - klassiek: tussen 500 en 1000, lineair minder naarmate je later antwoordt (zoals Kahoot).
+ *  - klassiek: tussen 500 en 1000, lineair minder naarmate je later antwoordt.
  */
 export function puntenVoor(
   juist: boolean,

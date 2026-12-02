@@ -22,7 +22,7 @@ export function WedstrijdOpzet({
   onStart: (instellingen: WedstrijdInstellingen) => void;
   onAnnuleer: () => void;
 }) {
-  // Een quiz met een eigen tijd per vraag (bv. uit Kahoot) speelt standaard met die tijden.
+  // Een quiz met een eigen tijd per vraag (bv. een geïmporteerde quiz) speelt standaard met die tijden.
   const eigenTijden = heeftEigenTijden(oefening.content.questions);
   const [inst, setInst] = useState<WedstrijdInstellingen>(
     eigenTijden ? { ...STANDAARD_INSTELLINGEN, tijdUitQuiz: true } : STANDAARD_INSTELLINGEN
@@ -63,7 +63,7 @@ export function WedstrijdOpzet({
             actief={inst.spelvorm === "klassiek"}
             onClick={() => zet({ spelvorm: "klassiek", seconden: inst.seconden || 30 })}
             titel="Klassiek"
-            uitleg="Zoals Kahoot: wie sneller juist antwoordt, krijgt meer punten (500 tot 1000)."
+            uitleg="Wie sneller juist antwoordt, krijgt meer punten (500 tot 1000)."
           />
         </div>
       </Groep>

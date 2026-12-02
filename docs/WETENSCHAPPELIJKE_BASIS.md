@@ -127,7 +127,7 @@ Volwassenen leren op een wezenlijk andere manier dan kinderen (**Andragogie** vo
 
 ### 6.2 Vertaling naar Open E-lab
 - **Respectvol en Matuur Design:** Geen kinderachtige mascottes, geen verplichte speelse geluidseffecten, geen geforceerde 'badges' of competitie-ranglijsten bij het inoefenen.
-- **Wedstrijd als bewuste keuze, niet als standaard:** De Quizwedstrijd is een aparte, klassikale werkvorm voor het begin of einde van een les of een herhaling voor een toets. De leraar kiest ze zelf. Standaard staat de spelvorm op *rustig*: punten alleen voor een juist antwoord, zonder snelheidsbonus, en na elke vraag eerst de uitleg. Onderzoek naar Kahoot laat meer betrokkenheid zien, maar ook stress door tijdsdruk (Wang & Tahir, 2020). Eigen tempo, zonder punten, blijft de standaard met de Eenvoudige quiz. Zie `VOORSTEL_QUIZWEDSTRIJD.md`.
+- **Wedstrijd als bewuste keuze, niet als standaard:** De Quizwedstrijd is een aparte, klassikale werkvorm voor het begin of einde van een les of een herhaling voor een toets. De leraar kiest ze zelf. Standaard staat de spelvorm op *rustig*: punten alleen voor een juist antwoord, zonder snelheidsbonus, en na elke vraag eerst de uitleg. Onderzoek naar quizwedstrijden in de klas laat meer betrokkenheid zien, maar ook stress door tijdsdruk (Wang & Tahir, 2020). Eigen tempo, zonder punten, blijft de standaard met de Eenvoudige quiz. Zie `VOORSTEL_QUIZWEDSTRIJD.md`.
 - **Flexibel Oefenen op Eigen Tempo:** Cursisten kiezen zelf hun oefenmodus (flitskaarten, zelftest, matching, meervoudige keuze).
 - **Functionele & Praktische Content:** Leraren kunnen binnen seconden vakspecifieke context (bijv. NT2 op de werkvloer, specifieke techniektermen, juridische begrippen) omzetten in oefenmateriaal.
 

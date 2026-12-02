@@ -316,7 +316,7 @@ export interface OefeningBasis {
   shareCode: string;
   /** Omslagfoto, op de kaart in de bibliotheek en bij de start van een quiz. */
   cover?: QuizMedia;
-  /** Waar dit materiaal vandaan komt, als het geïmporteerd is (bv. "kahoot:<uuid>"). */
+  /** Waar dit materiaal vandaan komt, als het geïmporteerd is (bv. "import:<id>"). */
   bron?: string;
   didacticConfig: DidacticConfig;
   createdAt: string;

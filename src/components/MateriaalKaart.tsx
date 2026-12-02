@@ -98,7 +98,7 @@ export function MateriaalKaart({
         </label>
       )}
       {ex.cover?.soort === "afbeelding" && (
-        // Een omslagfoto, bijvoorbeeld uit een geïmporteerde Kahoot. Klein en laag, zodat de
+        // Een omslagfoto, bijvoorbeeld uit een geïmporteerde quiz. Klein en laag, zodat de
         // titel de kaart blijft dragen.
         <img
           src={ex.cover.url}
