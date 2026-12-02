@@ -9,11 +9,11 @@ import { Exercise, FlashcardItem, Herhaling } from "@/lib/types";
 import {
   aanDeBeurt,
   datumInWoorden,
-  kaartUit,
   plan,
   volgendeBeurt,
   type Zelfoordeel,
 } from "@/lib/herhalen";
+import { kaartVoorHerhaling } from "@/lib/herhaalkaarten";
 import { FlashcardPlayer } from "@/werkvormen/flashcard/FlashcardPlayer";
 import { Studietip } from "@/components/Studietip";
 import { FunctiePoort } from "@/components/FunctiePoort";
@@ -55,14 +55,16 @@ function HerhalenPaginaInhoud() {
       if (!actief) return;
 
       const perId = new Map<string, Exercise>();
-      for (const ex of geladen) if (ex) perId.set(ex.id, ex);
+      // Wat de leraar in de prullenbak zette, hoeft niemand nog te herhalen.
+      for (const ex of geladen) if (ex && !ex.verwijderdOp) perId.set(ex.id, ex);
 
       const lijst: Beurt[] = [];
       for (const herhaling of vandaagAanDeBeurt) {
         const oefening = perId.get(herhaling.oefeningId);
         if (!oefening) continue;
-        const kaart = kaartUit(oefening, herhaling.kaartId);
-        if (kaart) lijst.push({ kaart, oefening, herhaling });
+        const kaart = kaartVoorHerhaling(oefening, herhaling.kaartId);
+        // Twee oefeningen kunnen een kaart met hetzelfde id hebben: de sleutel houdt ze uit elkaar.
+        if (kaart) lijst.push({ kaart: { ...kaart, id: herhaling.id }, oefening, herhaling });
       }
       setBeurten(lijst);
     })();
@@ -78,7 +80,12 @@ function HerhalenPaginaInhoud() {
       const beurt = beurten.find((b) => b.kaart.id === kaartId);
       if (!beurt) return;
 
-      const nieuw = plan(beurt.oefening.id, kaartId, oordeel, planning.current.get(beurt.herhaling.id));
+      const nieuw = plan(
+        beurt.oefening.id,
+        beurt.herhaling.kaartId,
+        oordeel,
+        planning.current.get(beurt.herhaling.id)
+      );
       planning.current.set(nieuw.id, nieuw);
       opslag.bewaarHerhaling(gebruiker.id, nieuw).catch(() => {});
     },
@@ -123,7 +130,7 @@ function HerhalenPaginaInhoud() {
         </h1>
         <p className="text-sm text-slate-600 mb-6">
           {herhalingen.length === 0
-            ? "Oefen eerst een set flashcards of woorden. Wat je daar beoordeelt, komt hier vanzelf terug op het juiste moment."
+            ? "Oefen eerst een set flashcards of woorden, of maak een quiz af. Wat je wist en wat nog niet, komt hier vanzelf terug op het juiste moment."
             : volgende
               ? `Vandaag staat er niets klaar. Je volgende kaarten komen ${datumInWoorden(volgende)}.`
               : "Vandaag staat er niets klaar."}

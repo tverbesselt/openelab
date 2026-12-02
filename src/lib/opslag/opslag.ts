@@ -10,6 +10,7 @@ import type {
   LiveSessie,
   Tekening,
   Quizresultaat,
+  Vakgroep,
   VorigeVersie,
   WedstrijdAntwoord,
   WedstrijdSpeler,
@@ -33,6 +34,8 @@ import type { Opslag, CodeDoel } from "./types";
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
  *   beheerders/{e-mail}             wie mee beheert (Beheer > Beheerders)
+ *   vakgroepen/{id}                 collega's die onder elkaar materiaal delen
+ *   leraren/{uid}/bewaard/{naam}    de eigen klaslijst en het eigen digibord van een leraar
  *   codes/{CODE}                    code van zes tekens -> oefening of map
  *   sessies/{pincode}               een live-sessie op het digibord; vervalt na 30 dagen,
  *                                   met alles wat eronder staat
@@ -54,6 +57,8 @@ const CODES = "codes";
 const SESSIES = "sessies";
 const HERHALINGEN = "herhalingen";
 const BEHEERDERS = "beheerders";
+const VAKGROEPEN = "vakgroepen";
+const LERAREN = "leraren";
 
 /** Hoe lang verwijderd materiaal in de prullenbak blijft voor het voorgoed verdwijnt. */
 export const PRULLENBAK_DAGEN = 30;
@@ -100,6 +105,10 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
   const mappen = async (waar: Waar[]) => (await db.lijst<Lesmap>(MAPPEN, waar)).map(alsMap);
   const gegevens = async <T>(verzameling: string, waar?: Waar[]) =>
     (await db.lijst<T>(verzameling, waar)).map((document) => document.data);
+  const vakgroepen = async (adres: string) =>
+    (await db.lijst<Vakgroep>(VAKGROEPEN, [["leden", adres.trim().toLowerCase(), "bevat"]]))
+      .map(({ id, data }): Vakgroep => ({ ...data, id }))
+      .sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
 
   /** Wis een hele deelverzameling, in stukken die Firestore in één keer aankan. */
   const wisAlles = async (verzameling: string) => {
@@ -150,11 +159,16 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     async zichtbareOefeningen(kijker) {
       // Het overzicht is er alleen voor wie aangemeld is; de regels eisen een leraar.
       if (!kijker?.id) return [];
-      // Twee gerichte vragen in plaats van één brede: de regels laten geen lijst toe die
-      // ook privé materiaal van collega's zou bevatten.
+      // Lukt het ophalen van de vakgroepen niet, dan blijft de rest van de bibliotheek werken.
+      const groepen = kijker.adres ? await vakgroepen(kijker.adres).catch(() => []) : [];
+      // Gerichte vragen in plaats van één brede: de regels laten geen lijst toe die ook
+      // privé materiaal van collega's zou bevatten.
       const resultaten = await Promise.all([
         overzicht([["visibility", "organisatie"]]),
         overzicht([["creatorId", kijker.id]]),
+        ...groepen.map((groep) =>
+          overzicht([["visibility", "groep"], ["groepId", groep.id]]).catch(() => [])
+        ),
       ]);
 
       const perId = new Map<string, OefeningKort>();
@@ -217,6 +231,23 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
       );
     },
 
+    async deelOefening(id, zichtbaarheid, groepId) {
+      const pad = `${OEFENINGEN}/${id}`;
+      const bestaand = await db.lees<Exercise>(pad);
+      if (!bestaand) return;
+      const metGroep = zichtbaarheid === "groep" && !!groepId;
+      if (zichtbaarheid === "groep" && !metGroep) throw new Error("Kies een vakgroep.");
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- de oude groep verdwijnt
+      const { groepId: oudeGroep, ...rest } = bestaand;
+      const nieuw = { ...rest, visibility: zichtbaarheid, ...(metGroep && { groepId }) } as Exercise;
+      await db.schrijf(
+        metGroep
+          ? { soort: "wijzig", pad, data: { visibility: zichtbaarheid, groepId } }
+          : { soort: "wijzig", pad, data: { visibility: zichtbaarheid }, weg: ["groepId"] },
+        { soort: "zet", pad: `${OVERZICHT}/${id}`, data: kortVan(alsOefening({ id, data: nieuw })) }
+      );
+    },
+
     async vorigeVersie(id) {
       const versie = await db.lees<VorigeVersie>(`${OEFENINGEN}/${id}/versies/vorige`).catch(() => null);
       return versie ? { ...versie, oefening: alsOefening({ id, data: versie.oefening }) } : null;
@@ -236,8 +267,10 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
         creatorId: nu.creatorId,
         creatorName: nu.creatorName,
         visibility: nu.visibility,
+        groepId: nu.groepId,
         shareCode: nu.shareCode,
       } as Exercise;
+      if (!terug.groepId) delete terug.groepId;
       const vorige: VorigeVersie = { oefening: { ...nu, id }, bewaardOp: new Date().toISOString() };
       await db.schrijf(
         { soort: "zet", pad: `${pad}/versies/vorige`, data: vorige },
@@ -605,6 +638,42 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
       await db.schrijf({ soort: "wis", pad: `${BEHEERDERS}/${adres.trim().toLowerCase()}` });
     },
 
+    /* Vakgroepen */
+
+    vakgroepen,
+
+    async maakVakgroep(groep) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- het id is de documentnaam
+      const { id, ...data } = groep;
+      await db.schrijf({ soort: "maak", pad: `${VAKGROEPEN}/${groep.id}`, data });
+    },
+
+    async wijzigVakgroep(id, wijziging) {
+      await db.schrijf({ soort: "wijzig", pad: `${VAKGROEPEN}/${id}`, data: wijziging });
+    },
+
+    async verlaatVakgroep(id, adres) {
+      await db.schrijf({
+        soort: "wijzig",
+        pad: `${VAKGROEPEN}/${id}`,
+        eraf: { leden: [adres.trim().toLowerCase()] },
+      });
+    },
+
+    async verwijderVakgroep(id) {
+      await db.schrijf({ soort: "wis", pad: `${VAKGROEPEN}/${id}` });
+    },
+
+    /* Eigen instellingen van een leraar */
+
+    volgEigen<T>(gebruikerId: string, naam: string, bij: (data: (T & { bijgewerkt: string }) | null) => void) {
+      return db.volg<T & { bijgewerkt: string }>(`${LERAREN}/${gebruikerId}/bewaard/${naam}`, bij);
+    },
+
+    async bewaarEigen(gebruikerId, naam, data) {
+      await db.schrijf({ soort: "zet", pad: `${LERAREN}/${gebruikerId}/bewaard/${naam}`, data });
+    },
+
     /* Gespreid herhalen */
 
     async herhalingen(gebruikerId) {
@@ -617,6 +686,20 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
         pad: `${HERHALINGEN}/${gebruikerId}/items/${herhaling.id}`,
         data: herhaling,
       });
+    },
+
+    async bewaarHerhalingen(gebruikerId, herhalingen) {
+      for (let i = 0; i < herhalingen.length; i += PER_KEER) {
+        await db.schrijf(
+          ...herhalingen.slice(i, i + PER_KEER).map(
+            (herhaling): Schrijfactie => ({
+              soort: "zet",
+              pad: `${HERHALINGEN}/${gebruikerId}/items/${herhaling.id}`,
+              data: herhaling,
+            })
+          )
+        );
+      }
     },
   };
 }

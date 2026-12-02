@@ -307,6 +307,51 @@ describe("materiaal", () => {
   });
 });
 
+describe("vakgroepen", () => {
+  const groep = {
+    id: "g1",
+    naam: "Frans",
+    leden: ["sofie@school.be", "jan@school.be"],
+    creatorId: LERAAR.id,
+    creatorName: LERAAR.naam,
+    createdAt: "2026-11-25",
+  };
+
+  it("geeft elk lid zijn groepen, op adres in kleine letters", async () => {
+    await opslag.maakVakgroep(groep);
+    await opslag.maakVakgroep({ ...groep, id: "g2", naam: "Boekhouden", leden: ["sofie@school.be"] });
+    expect((await opslag.vakgroepen("Jan@School.be")).map((g) => g.naam)).toEqual(["Frans"]);
+    expect((await opslag.vakgroepen("sofie@school.be")).map((g) => g.naam)).toEqual(["Boekhouden", "Frans"]);
+    await opslag.verlaatVakgroep("g1", "jan@school.be");
+    expect(await opslag.vakgroepen("jan@school.be")).toEqual([]);
+  });
+
+  it("toont wat met de groep gedeeld is aan de leden, en aan niemand anders", async () => {
+    await opslag.maakVakgroep(groep);
+    await opslag.maakOefeningen([
+      oefening("a", { visibility: "groep", groepId: "g1" }),
+      oefening("b", { visibility: "groep", groepId: "g2" }),
+      oefening("c", { visibility: "prive" }),
+    ]);
+    const jan = { ...COLLEGA, adres: "jan@school.be" };
+    expect((await opslag.zichtbareOefeningen(jan)).map((ex) => ex.id)).toEqual(["a"]);
+    expect(await opslag.zichtbareOefeningen({ id: "leraar-3", naam: "Els", adres: "els@school.be" })).toEqual([]);
+    // Zonder adres weet de opslag niet in welke groepen iemand zit.
+    expect(await opslag.zichtbareOefeningen(COLLEGA)).toEqual([]);
+  });
+
+  it("delen zet de groep op de oefening en haalt ze er weer af, ook in het overzicht", async () => {
+    await opslag.maakOefeningen([oefening("a", { visibility: "prive" })]);
+    await opslag.deelOefening("a", "groep", "g1");
+    expect(await opslag.oefening("a")).toMatchObject({ visibility: "groep", groepId: "g1" });
+    expect(await opslag.zichtbareOefeningen(LERAAR)).toMatchObject([{ id: "a", visibility: "groep", groepId: "g1" }]);
+    await opslag.deelOefening("a", "organisatie");
+    expect(await opslag.oefening("a")).not.toHaveProperty("groepId");
+    expect((await opslag.zichtbareOefeningen(COLLEGA))[0]).not.toHaveProperty("groepId");
+    await expect(opslag.deelOefening("a", "groep")).rejects.toThrow();
+  });
+});
+
 describe("mappen", () => {
   it("houdt persoonlijke mappen en organisatiemappen uit elkaar", async () => {
     await opslag.maakMap(lesmap("mijn"));

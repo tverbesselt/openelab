@@ -20,6 +20,8 @@ import {
   ChevronUp,
   ChevronDown,
   Search,
+  Copy,
+  Download,
 } from "lucide-react";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { useGegevens } from "@/lib/gegevens";
@@ -27,9 +29,11 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Lesmap, OefeningKort } from "@/lib/types";
 import {
   WERKVORMEN,
+  eigenMappen,
   inhoudSamenvatting,
   isEigenMateriaal,
   isEigenMap,
+  kopieVan,
   lesfaseLabel,
   mapPad,
   mapPadTekst,
@@ -41,6 +45,11 @@ import { ShareModal } from "@/components/ShareModal";
 import { Studietip } from "@/components/Studietip";
 import { SubmapVeld } from "@/components/OrgMapVerkenner";
 import { GeenVerbinding, Melding } from "@/components/Melding";
+import { alsBestand } from "@/lib/uitwisselen";
+import { bestandsnaam, downloadBestand } from "@/lib/csv";
+
+/** Zoveel oefeningen gaan er samen naar de databank: een oefening met foto's kan groot zijn. */
+const PER_KEER = 5;
 
 /** De map en wat erin zit, samen opgehaald. */
 interface MapMetInhoud {
@@ -78,7 +87,11 @@ export default function MapPagina() {
   const [zoek, setZoek] = useState("");
   const [verplaatsVoor, setVerplaatsVoor] = useState<string | null>(null);
   const [doelMapId, setDoelMapId] = useState("");
-  const [melding, setMelding] = useState<{ tekst: string; mapId: string } | null>(null);
+  const [melding, setMelding] = useState<{ tekst: string; mapId?: string } | null>(null);
+  // Een kopie uit een organisatiemap naar het eigen materiaal.
+  const [kopieVoor, setKopieVoor] = useState<string | null>(null);
+  const [kopieDoel, setKopieDoel] = useState("");
+  const [bezig, setBezig] = useState(false);
 
   // Materiaal om toe te voegen, en de andere mappen om naar te verplaatsen.
   const { oefeningen, mappen, orgMappen, setOrgMappen, setMappen } = useMateriaal();
@@ -134,6 +147,10 @@ export default function MapPagina() {
     if (!map) return [];
     return soortMappen.filter((m) => m.id !== map.id);
   }, [map, soortMappen]);
+
+  /** De eigen mappen van wie kijkt: daar kan een kopie uit een organisatiemap in. */
+  const mijnMappen = useMemo(() => eigenMappen(mappen, gebruiker), [mappen, gebruiker]);
+  const magKopieren = isLeraar && isOrgMap && !!gebruiker;
 
   /** Een map herken je in een keuzelijst aan haar volledige pad. */
   const mapNaam = (m: Lesmap) => mapPadTekst(soortMappen, m.id) || m.title;
@@ -210,6 +227,103 @@ export default function MapPagina() {
       setFout("");
     } catch {
       setFout("Verplaatsen is niet gelukt. Kijk je verbinding na en probeer opnieuw.");
+    }
+  };
+
+  /** De volledige oefening: wat net aan de map toegevoegd werd, kennen we nog zonder inhoud. */
+  const volledig = async (ex: Exercise | OefeningKort): Promise<Exercise | null> =>
+    "content" in ex ? ex : opslag.oefening(ex.id);
+
+  /** Eén oefening uit de organisatiemap als eigen, privé kopie, eventueel meteen in een eigen map. */
+  const kopieer = async (ex: Exercise) => {
+    if (!gebruiker || bezig) return;
+    setBezig(true);
+    try {
+      const bron = await volledig(ex);
+      if (!bron) throw new Error("weg");
+      const kopie = kopieVan(bron, gebruiker, generateShortCode(), bron.title);
+      await opslag.maakOefeningen([kopie]);
+      const doel = mijnMappen.find((m) => m.id === kopieDoel);
+      if (doel) {
+        const exerciseIds = [...doel.exerciseIds, kopie.id];
+        await opslag.wijzigMap(doel.id, { exerciseIds });
+        setMappen(mappen.map((m) => (m.id === doel.id ? { ...m, exerciseIds } : m)));
+      }
+      setMelding(
+        doel
+          ? { tekst: `Een kopie van "${ex.title}" staat nu in je map ${mapPadTekst(mijnMappen, doel.id) || doel.title}. Ze is van jou: pas ze vrij aan.`, mapId: doel.id }
+          : { tekst: `Een kopie van "${ex.title}" staat nu bij jouw materiaal. Ze is van jou: pas ze vrij aan.` }
+      );
+      setKopieVoor(null);
+      setFout("");
+    } catch {
+      setFout("Kopiëren is niet gelukt. Kijk je verbinding na en probeer opnieuw.");
+    } finally {
+      setBezig(false);
+    }
+  };
+
+  /** De hele organisatiemap als eigen map, met van elke oefening een eigen kopie. */
+  const kopieerMap = async () => {
+    if (!map || !gebruiker || bezig || inhoud.length === 0) return;
+    const aantal = inhoud.length;
+    if (
+      !confirm(
+        `De ${aantal === 1 ? "oefening" : `${aantal} oefeningen`} van "${map.title}" kopiëren naar een eigen map?\n\nJe krijgt een eigen map met dezelfde naam. De kopieën zijn van jou: alleen jij ziet ze, en je past ze vrij aan. Submappen gaan niet mee.`
+      )
+    ) {
+      return;
+    }
+    setBezig(true);
+    const gemaakt: string[] = [];
+    try {
+      const bronnen = (await Promise.all(inhoud.map(volledig))).filter((ex): ex is Exercise => !!ex);
+      const kopieen = bronnen.map((bron) => kopieVan(bron, gebruiker, generateShortCode(), bron.title));
+      for (let i = 0; i < kopieen.length; i += PER_KEER) {
+        const deel = kopieen.slice(i, i + PER_KEER);
+        await opslag.maakOefeningen(deel);
+        gemaakt.push(...deel.map((ex) => ex.id));
+      }
+      const nieuw: Lesmap = {
+        id: `map-${Date.now()}`,
+        title: map.title,
+        description: map.description ?? "",
+        exerciseIds: gemaakt,
+        creatorName: gebruiker.naam,
+        creatorId: gebruiker.id,
+        shareCode: generateShortCode(),
+        createdAt: new Date().toISOString().split("T")[0],
+      };
+      await opslag.maakMap(nieuw);
+      setMappen([nieuw, ...mappen]);
+      setMelding({
+        tekst: `"${map.title}" staat nu bij je eigen mappen, met ${gemaakt.length} ${gemaakt.length === 1 ? "kopie" : "kopieën"}.`,
+        mapId: nieuw.id,
+      });
+      setFout("");
+    } catch {
+      setFout(
+        gemaakt.length > 0
+          ? `${gemaakt.length} van ${aantal} oefeningen zijn gekopieerd naar jouw materiaal, maar de map maken is niet gelukt. Probeer opnieuw.`
+          : "Kopiëren is niet gelukt. Kijk je verbinding na en probeer opnieuw."
+      );
+    } finally {
+      setBezig(false);
+    }
+  };
+
+  /** De map met haar oefeningen als één bestand, om te bewaren of door te geven. */
+  const bewaarAlsBestand = async () => {
+    if (!map || bezig) return;
+    setBezig(true);
+    try {
+      const bronnen = (await Promise.all(inhoud.map(volledig))).filter((ex): ex is Exercise => !!ex);
+      downloadBestand(bestandsnaam(map.title, "open-e-lab", "json"), alsBestand(bronnen, map), "application/json");
+      setFout("");
+    } catch {
+      setFout("Bewaren als bestand is niet gelukt. Kijk je verbinding na en probeer opnieuw.");
+    } finally {
+      setBezig(false);
     }
   };
 
@@ -473,6 +587,29 @@ export default function MapPagina() {
         )}
       </header>
 
+      {isLeraar && inhoud.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {magKopieren && (
+            <button
+              onClick={kopieerMap}
+              disabled={bezig}
+              className="text-xs font-bold text-merk-900 hover:underline flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              Kopieer de hele map naar mijn mappen
+            </button>
+          )}
+          <button
+            onClick={bewaarAlsBestand}
+            disabled={bezig}
+            className="text-xs font-bold text-merk-900 hover:underline flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Bewaar de map als bestand
+          </button>
+        </div>
+      )}
+
       {kentBoom && (kinderen.length > 0 || magBeheren) && (
         <section className="space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-slate-600">
@@ -515,9 +652,15 @@ export default function MapPagina() {
       {melding && (
         <p role="status" className="text-xs font-semibold text-merk-900 bg-merk-50 border border-merk/30 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
           <span>{melding.tekst}</span>
-          <Link href={`/mappen/${melding.mapId}`} className="font-bold underline shrink-0">
-            Naar die map
-          </Link>
+          {melding.mapId ? (
+            <Link href={`/mappen/${melding.mapId}`} className="font-bold underline shrink-0">
+              Naar die map
+            </Link>
+          ) : (
+            <Link href="/bibliotheek?van=mij" className="font-bold underline shrink-0">
+              Naar mijn materiaal
+            </Link>
+          )}
         </p>
       )}
 
@@ -571,6 +714,21 @@ export default function MapPagina() {
                   <span>Start</span>
                 </Link>
 
+                {magKopieren && (
+                  <button
+                    onClick={() => {
+                      setKopieVoor(kopieVoor === ex.id ? null : ex.id);
+                      setVerplaatsVoor(null);
+                    }}
+                    aria-expanded={kopieVoor === ex.id}
+                    className="p-2 rounded-lg text-slate-500 hover:text-merk-900 hover:bg-slate-100 transition-colors shrink-0"
+                    title="Kopieer naar mijn materiaal"
+                    aria-label={`${ex.title} kopiëren naar mijn materiaal`}
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                )}
+
                 {magBeheren && inhoud.length > 1 && (
                   <span className="flex flex-col shrink-0">
                     <button
@@ -598,6 +756,7 @@ export default function MapPagina() {
                   <button
                     onClick={() => {
                       setVerplaatsVoor(verplaatsVoor === ex.id ? null : ex.id);
+                      setKopieVoor(null);
                       setDoelMapId("");
                     }}
                     aria-expanded={verplaatsVoor === ex.id}
@@ -620,6 +779,54 @@ export default function MapPagina() {
                   </button>
                 )}
               </div>
+
+              {kopieVoor === ex.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void kopieer(ex);
+                  }}
+                  className="mt-3 ml-10 flex flex-wrap items-center gap-2"
+                >
+                  <label htmlFor={`kopie-${ex.id}`} className="text-xs font-bold text-slate-700">
+                    Kopie voor mij in
+                  </label>
+                  <select
+                    id={`kopie-${ex.id}`}
+                    value={kopieDoel}
+                    onChange={(e) => setKopieDoel(e.target.value)}
+                    autoFocus
+                    className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl bg-white border border-veldrand text-slate-900 focus:border-merk-800 focus:ring-2 focus:ring-merk/40 focus:outline-none"
+                  >
+                    <option value="">Mijn materiaal, zonder map</option>
+                    {mijnMappen
+                      .map((m) => ({ id: m.id, naam: mapPadTekst(mijnMappen, m.id) || m.title }))
+                      .sort((a, b) => a.naam.localeCompare(b.naam, "nl"))
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.naam}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={bezig}
+                    className="px-3 py-2 rounded-xl bg-merk-800 hover:bg-merk-900 disabled:opacity-40 text-white font-bold text-xs transition-colors"
+                  >
+                    {bezig ? "Bezig" : "Kopieer"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setKopieVoor(null)}
+                    className="px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition-colors"
+                  >
+                    Annuleer
+                  </button>
+                  <p className="basis-full text-xs text-slate-500">
+                    De kopie is van jou en alleen voor jou zichtbaar. Het origineel van {ex.creatorName} verandert niet.
+                  </p>
+                </form>
+              )}
 
               {verplaatsVoor === ex.id && (
                 <form

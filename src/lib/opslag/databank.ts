@@ -7,8 +7,13 @@
  * praat alleen met dit contract.
  */
 
-/** Een voorwaarde bij het opvragen van een lijst: dit veld heeft deze waarde. */
-export type Waar = [veld: string, waarde: string | number | boolean];
+/**
+ * Een voorwaarde bij het opvragen van een lijst: dit veld heeft deze waarde. Met "bevat"
+ * erbij is het veld een lijst waar de waarde in zit.
+ */
+export type Waar =
+  | [veld: string, waarde: string | number | boolean]
+  | [veld: string, waarde: string | number | boolean, hoe: "bevat"];
 
 export interface Document<T> {
   id: string;

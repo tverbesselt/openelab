@@ -11,9 +11,20 @@ import { doc, getDoc, Timestamp } from "firebase/firestore";
 import { maakOpslag } from "../../src/lib/opslag/opslag";
 import { maakFirestoreDatabank } from "../../src/lib/opslag/firestore";
 import type { Opslag } from "../../src/lib/opslag/types";
-import type { BordItem, Exercise, Herhaling, Lesmap, LiveSessie, Tekening, WedstrijdSpeler } from "../../src/lib/types";
+import type {
+  BordItem,
+  EigenKlaslijst,
+  Exercise,
+  Herhaling,
+  Lesmap,
+  LiveSessie,
+  Tekening,
+  Vakgroep,
+  WedstrijdSpeler,
+} from "../../src/lib/types";
 import {
   db,
+  EMAIL,
   lesmap,
   maakBeheerder,
   maakOmgeving,
@@ -229,6 +240,80 @@ describe("materiaal", () => {
     await cursist.bewaarHerhaling(UID.cursist, { ...item, doos: 3 } as Herhaling);
     expect(await cursist.herhalingen(UID.cursist)).toMatchObject([{ id: "o1_k1", doos: 3 }]);
     await expect(als("leraar").herhalingen(UID.cursist)).rejects.toThrow();
+  });
+});
+
+describe("vakgroepen en eigen instellingen", () => {
+  const MET_ADRES = { ...LERAAR, adres: EMAIL.leraar };
+  const COLLEGA = { id: UID.collega, naam: "Jan Janssens", adres: EMAIL.collega };
+  const groep: Vakgroep = {
+    id: "g1",
+    naam: "Frans",
+    leden: [EMAIL.leraar],
+    creatorId: UID.leraar,
+    creatorName: LERAAR.naam,
+    createdAt: NU,
+  };
+
+  it("wat met een vakgroep gedeeld is, zien alleen haar leden in hun overzicht", async () => {
+    await maakBeheerder(omgeving);
+    const leraar = als("leraar");
+    const collega = als("collega");
+    await leraar.maakVakgroep(groep);
+    await leraar.maakOefeningen([
+      eenOefening("a", { visibility: "groep", groepId: "g1" }),
+      eenOefening("b", { visibility: "prive" }),
+    ]);
+    expect((await leraar.zichtbareOefeningen(MET_ADRES)).map((ex) => ex.id).sort()).toEqual(["a", "b"]);
+    // Nog geen lid: de collega ziet niets, en kan zichzelf niet toevoegen.
+    expect(await collega.vakgroepen(EMAIL.collega)).toEqual([]);
+    expect(await collega.zichtbareOefeningen(COLLEGA)).toEqual([]);
+    await expect(collega.wijzigVakgroep("g1", { leden: [EMAIL.leraar, EMAIL.collega] })).rejects.toThrow();
+
+    await leraar.wijzigVakgroep("g1", { leden: [EMAIL.leraar, EMAIL.collega] });
+    expect(await collega.vakgroepen(EMAIL.collega)).toMatchObject([{ id: "g1", naam: "Frans" }]);
+    expect((await collega.zichtbareOefeningen(COLLEGA)).map((ex) => ex.id)).toEqual(["a"]);
+    // Een beheerder die niet in de groep zit, ziet het evenmin.
+    expect(await als("beheerder").zichtbareOefeningen({ ...BEHEERDER, adres: EMAIL.beheerder })).toEqual([]);
+
+    // Terug op privé: de groep verdwijnt van de oefening, en de collega ziet ze niet meer.
+    await leraar.deelOefening("a", "prive");
+    expect(await leraar.oefening("a")).not.toHaveProperty("groepId");
+    expect(await collega.zichtbareOefeningen(COLLEGA)).toEqual([]);
+    await leraar.deelOefening("a", "groep", "g1");
+    expect((await collega.zichtbareOefeningen(COLLEGA)).map((ex) => ex.groepId)).toEqual(["g1"]);
+    await leraar.deelOefening("a", "organisatie");
+    expect(await leraar.oefening("a")).toMatchObject({ visibility: "organisatie" });
+    expect(await leraar.oefening("a")).not.toHaveProperty("groepId");
+
+    await collega.verlaatVakgroep("g1", EMAIL.collega);
+    expect(await collega.vakgroepen(EMAIL.collega)).toEqual([]);
+    await expect(collega.verwijderVakgroep("g1")).rejects.toThrow();
+    await leraar.verwijderVakgroep("g1");
+    expect(await leraar.vakgroepen(EMAIL.leraar)).toEqual([]);
+  });
+
+  it("een leraar vindt zijn klaslijst terug; een collega leest ze niet", async () => {
+    const leraar = als("leraar");
+    let gezien: (EigenKlaslijst & { bijgewerkt: string }) | null | undefined;
+    const stop = leraar.volgEigen<EigenKlaslijst>(UID.leraar, "klaslijst", (data) => (gezien = data));
+    await tot(() => gezien, (data) => data === null);
+    await leraar.bewaarEigen(UID.leraar, "klaslijst", { tekst: "An, Jan", afwezig: ["Jan"], bijgewerkt: NU });
+    await tot(() => gezien, (data) => !!data);
+    expect(gezien).toEqual({ tekst: "An, Jan", afwezig: ["Jan"], bijgewerkt: NU });
+    stop();
+    await expect(
+      als("collega").bewaarEigen(UID.leraar, "klaslijst", { tekst: "", afwezig: [], bijgewerkt: NU })
+    ).rejects.toThrow();
+  });
+
+  it("na een quiz gaan alle vragen in één keer naar de herhaalplanning van de cursist", async () => {
+    const cursist = als("cursist");
+    const items = ["q1", "q2", "q3"].map(
+      (kaartId) => ({ id: `o1__${kaartId}`, oefeningId: "o1", kaartId, doos: 1, volgende: "2026-10-12", bijgewerkt: NU }) as Herhaling
+    );
+    await cursist.bewaarHerhalingen(UID.cursist, items);
+    expect((await cursist.herhalingen(UID.cursist)).map((h) => h.kaartId).sort()).toEqual(["q1", "q2", "q3"]);
   });
 });
 

@@ -18,6 +18,8 @@ export interface MateriaalOpties {
   /** Firebase-uid; hieraan hangt wie het materiaal mag wijzigen. */
   creatorId?: string;
   zichtbaarheid?: Zichtbaarheid;
+  /** Bij zichtbaarheid 'groep': met welke vakgroep. */
+  groepId?: string;
   /** Taal van de voorleesknop, bijvoorbeeld "fr-FR". Leeg = Nederlands. */
   spraakTaal?: string;
 }
@@ -27,7 +29,7 @@ export function generateExercisesFromWordList(
   wordItems: { word: string; translation: string; example?: string }[],
   opties: MateriaalOpties
 ): { flashcardExercise: Exercise; matchingExercise: Exercise; quizExercise: Exercise } {
-  const { creatorName, creatorId, zichtbaarheid = "prive", spraakTaal } = opties;
+  const { creatorName, creatorId, zichtbaarheid = "prive", groepId, spraakTaal } = opties;
   const config: DidacticConfig = {
     showImmediateFeedback: true,
     allowRetryMissed: true,
@@ -78,6 +80,7 @@ export function generateExercisesFromWordList(
     creatorName,
     creatorId,
     visibility: zichtbaarheid,
+    ...(groepId && { groepId }),
     shareCode: generateShortCode(),
     tags: ["Woordenschat", title],
     content: { flashcards },
@@ -95,6 +98,7 @@ export function generateExercisesFromWordList(
     creatorName,
     creatorId,
     visibility: zichtbaarheid,
+    ...(groepId && { groepId }),
     shareCode: generateShortCode(),
     tags: ["Matching", title],
     content: { matchingPairs },
@@ -112,6 +116,7 @@ export function generateExercisesFromWordList(
     creatorName,
     creatorId,
     visibility: zichtbaarheid,
+    ...(groepId && { groepId }),
     shareCode: generateShortCode(),
     tags: ["Quiz", title],
     content: { questions },

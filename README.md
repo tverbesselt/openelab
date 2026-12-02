@@ -16,7 +16,7 @@
 Veel digitale lestools draaien rond punten, tijdsdruk en ranglijsten. Open E-lab vertrekt vanuit wat onderwijsonderzoek zegt over leren dat blijft hangen:
 
 - **Actief ophalen (retrieval practice):** cursisten halen eerst zelf uit hun geheugen voor ze het antwoord zien.
-- **Gespreid herhalen (spacing):** flashcards komen terug net voor je ze dreigt te vergeten (Leitner-dozen).
+- **Gespreid herhalen (spacing):** vragen en kaarten komen terug net voor je ze dreigt te vergeten (Leitner-dozen).
 - **Formatieve feedback:** bij een fout antwoord krijgt de cursist uitleg, zonder punt of oordeel.
 - **Lage cognitieve belasting:** rustige schermen, één taak tegelijk, hoge leesbaarheid (inclusief aanpasbare tekstgrootte, leesweergave en hoog contrast).
 - **Geen onnodige tijdsdruk:** de klassikale quizwedstrijd bestaat, maar de rustige modus (geen snelheidsbonus, uitleg na elke vraag) is de standaard.
@@ -41,7 +41,7 @@ Leraren denken in **lesfases** (*voorkennis activeren*, *inoefenen*, *begrip con
 
 Cursisten en leerlingen doen mee via een **code van zes tekens of QR-code** — zonder account en zonder app te installeren. Met een account onthoudt Open E-lab hun herhaalplanning.
 
-Leraren ordenen materiaal in **persoonlijke mappen**, delen het met de schoolbibliotheek en beheerders richten **organisatiemappen (met submappen)** in.
+Leraren ordenen materiaal in **persoonlijke mappen**, delen het met een **vakgroep** of met de schoolbibliotheek, en bewaren het als bestand. Beheerders richten **organisatiemappen (met submappen)** in.
 
 ---
 

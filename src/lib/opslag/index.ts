@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { firebaseConfigured, getDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Herhaling, Lesmap, OefeningKort } from "@/lib/types";
+import { Exercise, Herhaling, Lesmap, OefeningKort, Vakgroep } from "@/lib/types";
 import { kortVan } from "@/lib/oefeningKort";
 import { maakLokaleDatabank } from "./lokaal";
 import { maakFirestoreDatabank } from "./firestore";
@@ -38,6 +38,7 @@ const kaleOpslag: Opslag = maakOpslag(
 const VEROUDERT: Partial<Record<keyof Opslag, string[]>> = {
   maakOefeningen: ["overzicht:", "eigen:"],
   wijzigOefening: ["overzicht:", "eigen:", "oefening:"],
+  deelOefening: ["overzicht:", "eigen:", "oefening:"],
   vervangOefening: ["overzicht:", "eigen:", "oefening:", "map:"],
   herstelVorigeVersie: ["overzicht:", "eigen:", "oefening:", "map:"],
   verwijderOefening: ["overzicht:", "eigen:", "oefening:", "map:", "prullenbak:"],
@@ -49,6 +50,11 @@ const VEROUDERT: Partial<Record<keyof Opslag, string[]>> = {
   verwijderMap: ["mappen:", "orgmappen:", "map:"],
   verplaatsOefening: ["mappen:", "orgmappen:", "map:"],
   bewaarHerhaling: ["herhalingen:"],
+  bewaarHerhalingen: ["herhalingen:"],
+  maakVakgroep: ["vakgroepen:", "overzicht:"],
+  wijzigVakgroep: ["vakgroepen:", "overzicht:"],
+  verlaatVakgroep: ["vakgroepen:", "overzicht:"],
+  verwijderVakgroep: ["vakgroepen:", "overzicht:"],
   startSessie: ["sessies:"],
   wijzigSessie: ["sessies:"],
   wisSessie: ["sessies:"],
@@ -97,11 +103,13 @@ function useKijker() {
   const { status, gebruiker } = useAuth();
   const id = gebruiker?.id;
   const naam = gebruiker?.naam;
+  const adres = gebruiker?.email.toLowerCase();
   const isLeraar = gebruiker?.rol === "leraar";
   return {
     /** Nog niet bekend wie er kijkt: dan wacht elke vraag. */
     wacht: status === "laden",
-    kijker: naam ? { id, naam } : null,
+    kijker: naam ? { id, naam, adres } : null,
+    adres,
     wie: id ?? "niemand",
     isLeraar,
   };
@@ -114,11 +122,14 @@ function useKijker() {
  * opent materiaal met een code.
  */
 export function useMateriaal() {
-  const { wacht, kijker, wie, isLeraar } = useKijker();
+  const { wacht, kijker, wie, isLeraar, adres } = useKijker();
   const { isAan } = useInstellingen();
 
   const overzicht = useGegevens<OefeningKort[]>(wacht ? null : `overzicht:${wie}`, () =>
     isLeraar ? opslag.zichtbareOefeningen(kijker) : Promise.resolve([])
+  );
+  const groepen = useGegevens<Vakgroep[]>(wacht ? null : `vakgroepen:${isLeraar ? wie : "niemand"}`, () =>
+    isLeraar && adres ? opslag.vakgroepen(adres) : Promise.resolve([])
   );
   const eigen = useGegevens<Lesmap[]>(wacht ? null : `mappen:${wie}`, () => opslag.eigenMappen(kijker));
   // Cursisten mogen de lijst niet opvragen; zij krijgen een map via haar code.
@@ -141,6 +152,9 @@ export function useMateriaal() {
     oefeningen: zichtbaar,
     mappen: eigen.data ?? GEEN,
     orgMappen: organisatie.data ?? GEEN,
+    /** De vakgroepen waar deze leraar in zit. Lukt het ophalen niet, dan zijn er geen. */
+    vakgroepen: groepen.data ?? (GEEN as Vakgroep[]),
+    setVakgroepen: groepen.zet,
     laden: overzicht.laden || eigen.laden || organisatie.laden,
     fout: overzicht.fout || eigen.fout || organisatie.fout ? LAADFOUT : null,
     vernieuw,

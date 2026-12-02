@@ -22,6 +22,8 @@ import { Studietip } from "@/components/Studietip";
 import { KLASOPDRACHTEN } from "@/lib/studietips";
 import { FunctiePoort } from "@/components/FunctiePoort";
 import { VolledigSchermKnop, useVolledigScherm } from "@/components/VolledigScherm";
+import { useEigenBewaard } from "@/lib/eigenBewaard";
+import type { EigenDigibord } from "@/lib/types";
 
 /*
  * Eén scherm dat de hele les kan blijven staan: de lesdoelen, de opdracht van dit moment,
@@ -30,15 +32,15 @@ import { VolledigSchermKnop, useVolledigScherm } from "@/components/VolledigSche
  * Rosenshine zet doelen vooraf en een zichtbare opdracht bij de kern van goed lesgeven;
  * hier hoeft de leraar daar niet telkens een dia voor te maken. Alles staat groot en
  * rustig, want dit hangt achteraan in de klas ook nog leesbaar te zijn.
+ *
+ * Het bord hangt aan het account van de leraar (zie eigenBewaard.ts): thuis klaargezet staat
+ * het in de klas op het digibord, en wie de opdracht op zijn laptop of gsm aanpast, ziet ze
+ * meteen vooraan veranderen.
  */
 
 const OPSLAG = "openelab_digibord";
 
-interface Bordinhoud {
-  doelen: string[];
-  opdracht: string;
-  oefeningId: string;
-}
+type Bordinhoud = EigenDigibord;
 
 const LEEG: Bordinhoud = { doelen: [""], opdracht: "", oefeningId: "" };
 
@@ -46,32 +48,20 @@ function DigibordPaginaInhoud() {
   const { isLeraar, gebruiker } = useAuth();
   const { oefeningen, laden } = useMateriaal();
 
-  const [inhoud, setInhoud] = useState<Bordinhoud>(LEEG);
+  // Wat je vorige les intypte, staat er nog: een lesdoel verandert niet elke dag.
+  const bord = useEigenBewaard<Bordinhoud>("digibord", OPSLAG, LEEG);
+  const inhoud: Bordinhoud = {
+    doelen: Array.isArray(bord.waarde.doelen) && bord.waarde.doelen.length > 0 ? bord.waarde.doelen.slice(0, 5) : [""],
+    opdracht: typeof bord.waarde.opdracht === "string" ? bord.waarde.opdracht : "",
+    oefeningId: typeof bord.waarde.oefeningId === "string" ? bord.waarde.oefeningId : "",
+  };
+  const bewaar = bord.zet;
   const [instellen, setInstellen] = useState(true);
   const volScherm = useVolledigScherm();
   const [qr, setQr] = useState("");
 
   // Een klasopdracht zet de klok op haar tijd. De sleutel laat de klok opnieuw beginnen.
   const [klok, setKlok] = useState({ minuten: 5, sleutel: 0 });
-
-  // Wat je vorige les intypte, staat er nog: een lesdoel verandert niet elke dag.
-  useEffect(() => {
-    try {
-      const bewaard = localStorage.getItem(OPSLAG);
-      if (bewaard) setInhoud({ ...LEEG, ...JSON.parse(bewaard) });
-    } catch {
-      // Geen opslag: dan begin je met een leeg bord.
-    }
-  }, []);
-
-  const bewaar = (nieuw: Bordinhoud) => {
-    setInhoud(nieuw);
-    try {
-      localStorage.setItem(OPSLAG, JSON.stringify(nieuw));
-    } catch {
-      // Niet erg; het bord werkt ook zonder onthouden.
-    }
-  };
 
   const deelbaar = useMemo(
     () => oefeningen.filter((ex) => !isKlassikaal(ex) && isEigenMateriaal(ex, gebruiker)),
@@ -111,7 +101,8 @@ function DigibordPaginaInhoud() {
             Digibordscherm
           </h1>
           <p className="text-sm text-slate-600">
-            Laat dit de hele les staan. Pas de opdracht aan wanneer je verder gaat.
+            Laat dit de hele les staan. Pas de opdracht aan wanneer je verder gaat
+            {bord.opAccount && ", ook vanop je laptop of gsm: het bord volgt mee"}.
           </p>
         </div>
 
@@ -223,6 +214,7 @@ function DigibordPaginaInhoud() {
                     }
                     placeholder="Bijvoorbeeld: je kan een afspraak maken bij de dokter"
                     aria-label={`Lesdoel ${index + 1}`}
+                    maxLength={200}
                     className="flex-1 p-3 text-sm rounded-xl bg-white border border-veldrand text-slate-900 focus:border-merk-800 focus:ring-2 focus:ring-merk/40 focus:outline-none"
                   />
                   {inhoud.doelen.length > 1 && (
@@ -261,6 +253,7 @@ function DigibordPaginaInhoud() {
             <input
               type="text"
               value={inhoud.opdracht}
+              maxLength={500}
               onChange={(e) => bewaar({ ...inhoud, opdracht: e.target.value })}
               placeholder="Bijvoorbeeld: werk in duo's aan oefening 3"
               className="w-full p-3 text-sm rounded-xl bg-white border border-veldrand text-slate-900 focus:border-merk-800 focus:ring-2 focus:ring-merk/40 focus:outline-none"

@@ -42,7 +42,9 @@ function inSessie(verzameling: string): { sessiePad: string; deel: string } | nu
 }
 
 function voldoet(data: Record<string, unknown>, waar: Waar[]): boolean {
-  return waar.every(([veld, waarde]) => data[veld] === waarde);
+  return waar.every(([veld, waarde, hoe]) =>
+    hoe === "bevat" ? Array.isArray(data[veld]) && (data[veld] as unknown[]).includes(waarde) : data[veld] === waarde
+  );
 }
 
 /**

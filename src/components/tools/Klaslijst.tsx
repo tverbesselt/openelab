@@ -60,11 +60,14 @@ export function Klaslijst({ lijst }: { lijst: KlaslijstGegevens }) {
       {aanpassen ? (
         <label className="block">
           <span className="block text-xs text-slate-500 mb-2">
-            Scheid de namen met een komma of een nieuwe regel. Je lijst blijft bewaard in deze
-            browser, en gaat niet naar de databank.
+            Scheid de namen met een komma of een nieuwe regel.{" "}
+            {lijst.opAccount
+              ? "Je lijst hoort bij je account: je vindt ze terug op elk toestel waar je je aanmeldt, en alleen jij kan ze lezen. Voornamen volstaan."
+              : "Je lijst blijft bewaard in deze browser. Meld je aan als leraar om ze op elk toestel terug te vinden."}
           </span>
           <textarea
             rows={4}
+            maxLength={5000}
             value={lijst.tekst}
             onChange={(e) => lijst.zetTekst(e.target.value)}
             aria-label="Je klaslijst"

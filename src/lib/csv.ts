@@ -17,7 +17,7 @@ export function alsCsv(rijen: Cel[][]): string {
 }
 
 /** Een bestandsnaam zonder tekens waar een besturingssysteem over struikelt. */
-export function bestandsnaam(titel: string, achtervoegsel: string): string {
+export function bestandsnaam(titel: string, achtervoegsel: string, extensie = "csv"): string {
   const kern = titel
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -25,7 +25,20 @@ export function bestandsnaam(titel: string, achtervoegsel: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .toLowerCase();
-  return `${kern || "open-e-lab"}-${achtervoegsel}.csv`;
+  return `${kern || "open-e-lab"}-${achtervoegsel}.${extensie}`;
+}
+
+/** Bewaar een tekst als bestand op het toestel van de leraar. */
+export function downloadBestand(naam: string, inhoud: string, soort: string): void {
+  const blob = new Blob([inhoud], { type: soort });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = naam;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function downloadCsv(naam: string, rijen: Cel[][]): void {

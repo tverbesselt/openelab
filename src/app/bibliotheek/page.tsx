@@ -3,12 +3,15 @@
 import React, { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search, PlusCircle, Info, CheckSquare, X, FolderPlus, Building2, Lock, Trash2 } from "lucide-react";
+import { Search, PlusCircle, Info, CheckSquare, X, FolderPlus, Building2, Lock, Trash2, Users, Upload, Download } from "lucide-react";
 import { ShareModal } from "@/components/ShareModal";
 import { MateriaalKaart } from "@/components/MateriaalKaart";
 import { MapKiezer } from "@/components/MapKiezer";
 import { OrganisatieMappen } from "@/components/OrganisatieMappen";
 import { Prullenbak } from "@/components/Prullenbak";
+import { Importeren } from "@/components/Importeren";
+import { alsBestand } from "@/lib/uitwisselen";
+import { bestandsnaam, downloadBestand } from "@/lib/csv";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { PRULLENBAK_DAGEN } from "@/lib/opslag/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -21,6 +24,7 @@ import {
   WERKVORMEN,
   eigenMappen,
   isEigenMateriaal,
+  kopieVan,
   magMateriaalBeheren,
   zichtbaarVoor,
   mappenVanOefening,
@@ -52,6 +56,7 @@ function BibliotheekInhoud() {
     setOefeningen: setExercises,
     setMappen,
     setOrgMappen,
+    vakgroepen,
   } = useMateriaal();
   const [mapVoor, setMapVoor] = useState<OefeningKort | null>(null);
   const [orgMapVoor, setOrgMapVoor] = useState<OefeningKort | null>(null);
@@ -68,6 +73,10 @@ function BibliotheekInhoud() {
   );
   const [werkvorm, setWerkvorm] = useState<ExerciseType | "alle">("alle");
   const [vak, setVak] = useState("");
+  /** Met wie gedeeld: alles, heel de school, of het id van één vakgroep. */
+  const [deling, setDeling] = useState("alle");
+  const [importOpen, setImportOpen] = useState(false);
+  const [bulkGroepId, setBulkGroepId] = useState("");
   const [volgorde, setVolgorde] = useState<Volgorde>("nieuw");
   /** Hoeveel kaarten elke werkvorm toont, voor wie op "Toon meer" drukte. */
   const [getoond, setGetoond] = useState<Partial<Record<ExerciseType, number>>>({});
@@ -108,14 +117,19 @@ function BibliotheekInhoud() {
       const matchEigenaar = !enkelVanMij || isEigenMateriaal(ex, gebruiker);
       const matchWerkvorm = werkvorm === "alle" || ex.type === werkvorm;
       const matchVak = !vak || (ex.vak ?? "").toLowerCase() === vak.toLowerCase();
+      const matchDeling =
+        deling === "alle" ||
+        (deling === "organisatie"
+          ? ex.visibility === "organisatie"
+          : ex.visibility === "groep" && ex.groepId === deling);
 
-      return matchZoek && matchFase && matchEigenaar && matchWerkvorm && matchVak;
+      return matchZoek && matchFase && matchEigenaar && matchWerkvorm && matchVak && matchDeling;
     });
     // Het overzicht komt nieuwste eerst binnen; op titel sorteren we zelf.
     return volgorde === "titel"
       ? [...lijst].sort((a, b) => a.title.localeCompare(b.title, "nl", { numeric: true }))
       : lijst;
-  }, [zichtbaar, zoek, fase, enkelVanMij, werkvorm, vak, volgorde, gebruiker]);
+  }, [zichtbaar, zoek, fase, enkelVanMij, werkvorm, vak, deling, volgorde, gebruiker]);
 
   /** Materiaal gegroepeerd per werkvorm, zodat meteen duidelijk is wát er is. */
   const perWerkvorm = useMemo(() => {
@@ -147,17 +161,9 @@ function BibliotheekInhoud() {
         setMelding(`"${ex.title}" bestaat niet meer.`);
         return;
       }
+      if (!gebruiker) return;
       // Een kopie is nieuw materiaal van jou: eigen code, standaard alleen voor jou.
-      const kopie: Exercise = {
-        ...bron,
-        id: `kopie-${Date.now()}`,
-        title: `${ex.title} (kopie)`,
-        creatorName: gebruiker?.naam ?? "Onbekend",
-        creatorId: gebruiker?.id,
-        visibility: "prive",
-        shareCode: generateShortCode(),
-        createdAt: new Date().toISOString().split("T")[0],
-      };
+      const kopie = kopieVan(bron, gebruiker, generateShortCode());
       await opslag.maakOefeningen([kopie]);
       setExercises([kortVan(kopie), ...exercises]);
       toonMelding(`"${ex.title}" staat nu bij jouw materiaal. Je kan het vrij aanpassen.`);
@@ -166,10 +172,11 @@ function BibliotheekInhoud() {
     }
   };
 
-  /** Privé of gedeeld met de hele school — één klik heen en terug. */
-  const handleZichtbaarheid = async (ex: OefeningKort) => {
-    const nieuw = ex.visibility === "prive" ? ("organisatie" as const) : ("prive" as const);
+  /** Privé, gedeeld met een vakgroep of met de hele school. */
+  const handleZichtbaarheid = async (ex: OefeningKort, nieuw: Zichtbaarheid, groepId?: string) => {
     const eigen = isEigenMateriaal(ex, gebruiker);
+    const groep = nieuw === "groep" ? vakgroepen.find((g) => g.id === groepId) : undefined;
+    if (nieuw === "groep" && !groep) return;
     if (
       !eigen &&
       !confirm(
@@ -179,11 +186,13 @@ function BibliotheekInhoud() {
       return;
     }
     try {
-      await opslag.wijzigOefening(ex.id, { visibility: nieuw });
-      setExercises(exercises.map((o) => (o.id === ex.id ? { ...o, visibility: nieuw } : o)));
+      await opslag.deelOefening(ex.id, nieuw, groep?.id);
+      setExercises(exercises.map((o) => (o.id === ex.id ? metDeling(o, nieuw, groep?.id) : o)));
       toonMelding(
         nieuw === "organisatie"
           ? `"${ex.title}" staat nu in de schoolbibliotheek.`
+          : groep
+            ? `"${ex.title}" is nu gedeeld met vakgroep ${groep.naam}. Alleen de leden vinden het in hun bibliotheek.`
           : eigen
             ? `"${ex.title}" staat weer alleen bij jou. Cursisten met de code kunnen nog altijd oefenen.`
             : `"${ex.title}" staat weer alleen bij ${ex.creatorName}.`
@@ -267,6 +276,7 @@ function BibliotheekInhoud() {
   const stopSelectie = () => {
     setSelectie(null);
     setBulkMapId("");
+    setBulkGroepId("");
   };
   const mijnMappen = eigenMappen(mappen, gebruiker);
 
@@ -295,10 +305,23 @@ function BibliotheekInhoud() {
     }
   };
 
-  const bulkZichtbaarheid = async (nieuw: Zichtbaarheid) => {
-    const lijst = gekozen.filter((ex) => ex.visibility !== nieuw);
+  const bulkZichtbaarheid = async (nieuw: Zichtbaarheid, groepId?: string) => {
+    const groep = nieuw === "groep" ? vakgroepen.find((g) => g.id === groepId) : undefined;
+    if (nieuw === "groep" && !groep) return;
+    const lijst = gekozen.filter((ex) =>
+      groep
+        ? // Met een vakgroep deel je alleen je eigen materiaal.
+          isEigenMateriaal(ex, gebruiker) && !(ex.visibility === "groep" && ex.groepId === groep.id)
+        : ex.visibility !== nieuw
+    );
     if (lijst.length === 0) {
-      toonMelding(nieuw === "organisatie" ? "Alles wat je koos, is al gedeeld." : "Alles wat je koos, is al privé.");
+      toonMelding(
+        groep
+          ? `Niets te doen: wat je koos is al gedeeld met vakgroep ${groep.naam}, of het is niet van jou.`
+          : nieuw === "organisatie"
+            ? "Alles wat je koos, is al gedeeld."
+            : "Alles wat je koos, is al privé."
+      );
       return;
     }
     // Wat van een collega is en privé wordt, verdwijnt ook voor de beheerder zelf.
@@ -313,12 +336,16 @@ function BibliotheekInhoud() {
       return;
     }
     setBulkBezig(true);
-    const gelukt = await voorElk(lijst, (ex) => opslag.wijzigOefening(ex.id, { visibility: nieuw }));
-    setExercises(exercises.map((o) => (gelukt.has(o.id) ? { ...o, visibility: nieuw } : o)));
+    const gelukt = await voorElk(lijst, (ex) => opslag.deelOefening(ex.id, nieuw, groep?.id));
+    setExercises(exercises.map((o) => (gelukt.has(o.id) ? metDeling(o, nieuw, groep?.id) : o)));
     bulkResultaat(
       gelukt.size,
       lijst.length,
-      nieuw === "organisatie" ? "gedeeld met de hele school" : "teruggezet op privé"
+      groep
+        ? `gedeeld met vakgroep ${groep.naam}`
+        : nieuw === "organisatie"
+          ? "gedeeld met de hele school"
+          : "teruggezet op privé"
     );
     setBulkBezig(false);
     stopSelectie();
@@ -345,6 +372,31 @@ function BibliotheekInhoud() {
       stopSelectie();
     } catch {
       mislukt("In de map plaatsen");
+    } finally {
+      setBulkBezig(false);
+    }
+  };
+
+  /* ── Bewaren als bestand en weer inlezen ───────────────────────────────── */
+
+  /** Haalt de volledige oefeningen op en bewaart ze samen als één bestand. */
+  const exporteer = async (lijst: OefeningKort[], naam: string) => {
+    if (lijst.length === 0) return;
+    setBulkBezig(true);
+    try {
+      const volledig = (await Promise.all(lijst.map((ex) => opslag.oefening(ex.id)))).filter(
+        (ex): ex is Exercise => !!ex
+      );
+      if (volledig.length === 0) {
+        mislukt("Bewaren als bestand");
+        return;
+      }
+      downloadBestand(bestandsnaam(naam, "open-e-lab", "json"), alsBestand(volledig), "application/json");
+      toonMelding(
+        `${volledig.length} ${volledig.length === 1 ? "oefening" : "oefeningen"} bewaard als bestand. Je vindt het bij je downloads; lees het later weer in met "Inlezen".`
+      );
+    } catch {
+      mislukt("Bewaren als bestand");
     } finally {
       setBulkBezig(false);
     }
@@ -393,19 +445,35 @@ function BibliotheekInhoud() {
             Bibliotheek
           </h1>
           <p className="text-sm text-slate-600">
-            Wat collega&apos;s deelden met de organisatie, plus je eigen materiaal. Geordend per
-            werkvorm; kopieer wat je kan gebruiken en pas het aan.
+            Wat collega&apos;s deelden met de organisatie of met je vakgroep, plus je eigen
+            materiaal. Geordend per werkvorm; kopieer wat je kan gebruiken en pas het aan.
           </p>
         </div>
 
         {isLeraar && (
-          <Link
-            href="/maken"
-            className="shrink-0 px-4 py-2.5 rounded-xl bg-merk-800 hover:bg-merk-900 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Nieuwe oefening maken</span>
-          </Link>
+          <div className="shrink-0 flex flex-wrap items-center gap-2">
+            <Link
+              href="/vakgroepen"
+              className="px-3 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-merk-800 text-merk-900 font-bold text-sm transition-colors flex items-center justify-center gap-2"
+            >
+              <Users className="w-4 h-4" />
+              <span>Vakgroepen</span>
+            </Link>
+            <button
+              onClick={() => setImportOpen(true)}
+              className="px-3 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-merk-800 text-merk-900 font-bold text-sm transition-colors flex items-center justify-center gap-2"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Inlezen</span>
+            </button>
+            <Link
+              href="/maken"
+              className="px-4 py-2.5 rounded-xl bg-merk-800 hover:bg-merk-900 text-white font-bold text-sm shadow-xs transition-colors flex items-center justify-center gap-2"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Nieuwe oefening maken</span>
+            </Link>
+          </div>
         )}
       </div>
 
@@ -465,6 +533,23 @@ function BibliotheekInhoud() {
                   {vakken.map((v) => (
                     <option key={v} value={v}>
                       {v}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {vakgroepen.length > 0 && (
+                <select
+                  value={deling}
+                  onChange={(e) => setDeling(e.target.value)}
+                  aria-label="Gedeeld met"
+                  className={veldKlasse}
+                >
+                  <option value="alle">Alles wat ik zie</option>
+                  <option value="organisatie">De hele school</option>
+                  {vakgroepen.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      Vakgroep {g.naam}
                     </option>
                   ))}
                 </select>
@@ -541,7 +626,7 @@ function BibliotheekInhoud() {
       ) : perWerkvorm.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
           <p className="text-sm text-slate-600 mb-4">
-            {enkelVanMij && !zoek && fase === "alle" && werkvorm === "alle" && !vak
+            {enkelVanMij && !zoek && fase === "alle" && werkvorm === "alle" && !vak && deling === "alle"
               ? "Je hebt hier nog geen eigen materiaal staan."
               : "Geen materiaal gevonden voor deze filters."}
           </p>
@@ -596,6 +681,8 @@ function BibliotheekInhoud() {
                       onInMap={isLeraar ? setMapVoor : undefined}
                       onInOrganisatiemap={isBeheerder ? setOrgMapVoor : undefined}
                       onZichtbaarheid={isLeraar ? handleZichtbaarheid : undefined}
+                      groepen={vakgroepen}
+                      onExporteer={isLeraar ? (o) => exporteer([o], o.title) : undefined}
                       onOvernemen={isBeheerder ? handleOvernemen : undefined}
                       onSelecteer={selectie && magBeheren(ex) ? wisselSelectie : undefined}
                       geselecteerd={selectie?.has(ex.id)}
@@ -661,11 +748,42 @@ function BibliotheekInhoud() {
                 </BulkKnop>
               </span>
             )}
+            {vakgroepen.length > 0 && (
+              <span className="flex items-center gap-1">
+                <select
+                  value={bulkGroepId}
+                  onChange={(e) => setBulkGroepId(e.target.value)}
+                  aria-label="Vakgroep"
+                  className={veldKlasse}
+                >
+                  <option value="">Kies een vakgroep</option>
+                  {vakgroepen.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.naam}
+                    </option>
+                  ))}
+                </select>
+                <BulkKnop
+                  icon={Users}
+                  onClick={() => bulkZichtbaarheid("groep", bulkGroepId)}
+                  uit={bulkBezig || !bulkGroepId || gekozen.length === 0}
+                >
+                  Vakgroep
+                </BulkKnop>
+              </span>
+            )}
             <BulkKnop icon={Building2} onClick={() => bulkZichtbaarheid("organisatie")} uit={bulkBezig || gekozen.length === 0}>
               Delen
             </BulkKnop>
             <BulkKnop icon={Lock} onClick={() => bulkZichtbaarheid("prive")} uit={bulkBezig || gekozen.length === 0}>
               Privé
+            </BulkKnop>
+            <BulkKnop
+              icon={Download}
+              onClick={() => exporteer(gekozen, gekozen.length === 1 ? gekozen[0].title : `${gekozen.length} oefeningen`)}
+              uit={bulkBezig || gekozen.length === 0}
+            >
+              Bestand
             </BulkKnop>
             <BulkKnop icon={Trash2} onClick={bulkVerwijder} uit={bulkBezig || gekozen.length === 0} gevaarlijk>
               Prullenbak
@@ -701,6 +819,21 @@ function BibliotheekInhoud() {
         />
       )}
 
+      {importOpen && gebruiker && (
+        <Importeren
+          maker={gebruiker}
+          onSluit={() => setImportOpen(false)}
+          onKlaar={(nieuwe, map) => {
+            setExercises([...nieuwe.map(kortVan), ...exercises]);
+            if (map) setMappen([map, ...mappen]);
+            setImportOpen(false);
+            toonMelding(
+              `${nieuwe.length} ${nieuwe.length === 1 ? "oefening" : "oefeningen"} ingelezen${map ? ` in de map "${map.title}"` : ""}. ${nieuwe.length === 1 ? "Ze staat" : "Ze staan"} bij jouw materiaal, alleen voor jou zichtbaar.`
+            );
+          }}
+        />
+      )}
+
       {selectedShare && (
         <ShareModal
           isOpen={!!selectedShare}
@@ -712,6 +845,13 @@ function BibliotheekInhoud() {
       )}
     </div>
   );
+}
+
+/** De regel in de lijst met haar nieuwe deling: de vakgroep verdwijnt als ze niet meer geldt. */
+function metDeling(ex: OefeningKort, nieuw: Zichtbaarheid, groepId?: string): OefeningKort {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- de oude groep verdwijnt
+  const { groepId: oudeGroep, ...rest } = ex;
+  return { ...rest, visibility: nieuw, ...(nieuw === "groep" && groepId && { groepId }) };
 }
 
 function BulkKnop({

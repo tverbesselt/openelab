@@ -191,3 +191,31 @@ Goed om te weten:
 - Een leraar vindt een sessie dus nog 30 dagen terug bij zijn eerdere sessies. Wie resultaten langer wil houden, exporteert ze voor die tijd.
 - Oefeningen, mappen en herhalingen vervallen niet.
 - In de demomodus (zonder Firebase) ruimt de browser vervallen sessies op bij het opstarten.
+
+## 10. Bijwerken naar versie 2.2
+
+Versie 2.2 brengt vijf functies voor leraren:
+
+- **Vakgroepen:** een leraar deelt materiaal met een groep collega's in plaats van met de hele school (pagina Vakgroepen, via de bibliotheek).
+- **Kopie uit een organisatiemap:** een eigen, privé kopie van één oefening of van de hele map.
+- **Klaslijst en digibord op het account:** ze volgen de leraar naar elk toestel.
+- **Herhalen voor elke werkvorm** met vraag en antwoord, niet alleen flashcards en woorden.
+- **Bewaren als bestand en inlezen:** materiaal en mappen als `.json`-bestand, om te bewaren of door te geven.
+
+Draait jouw school al versie 2.1? Rol dan **eerst de regels** uit en daarna de app. Zonder de nieuwe regels mislukt delen met een vakgroep en het bewaren van de klaslijst en het digibord.
+
+1. **Rol de nieuwe regels uit:**
+
+   ```bash
+   npx firebase deploy --only firestore:rules
+   ```
+
+2. **Rol de nieuwe app uit** (zie stap 5).
+
+Er is geen script nodig: bestaand materiaal blijft zoals het is.
+
+Goed om te weten:
+
+- Een leraar voegt een collega aan een vakgroep toe met het adres waarmee die zich aanmeldt. Het adres moet op een domein voor leraren zitten (Beheer > Toegang).
+- Een klaslijst of digibord dat al in de browser stond, gaat mee naar het account zodra de leraar aangemeld is.
+- Een bestand uit Open E-lab bevat alleen het materiaal zelf, geen resultaten van cursisten. Wat je inleest, komt binnen als privé materiaal.

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import type { EigenKlaslijst } from "@/lib/types";
+import { useEigenBewaard } from "@/lib/eigenBewaard";
 
 /*
  * Eén klaslijst voor de klastools, met wie er vandaag is.
@@ -9,8 +11,9 @@ import { useCallback, useEffect, useState } from "react";
  * groepenmaker. Wie afwezig is, klik je weg: die krijgt geen beurt en komt niet in een
  * groep. Afwezigen blijven in de lijst staan, want volgende les zijn ze er weer.
  *
- * De lijst blijft in de browser van de leraar (localStorage). Namen van cursisten gaan dus
- * nooit naar de databank: de klastools hebben daar niets voor nodig.
+ * De lijst hangt aan het account van de leraar, zodat hij ze thuis kan klaarzetten en in de
+ * klas terugvindt (zie eigenBewaard.ts). Alleen hijzelf kan ze lezen; voornamen volstaan.
+ * Wie niet aangemeld is, houdt de lijst in de browser.
  */
 
 const OPSLAG = "openelab_klaslijst";
@@ -18,10 +21,10 @@ const OPSLAG = "openelab_klaslijst";
 export const VOORBEELDLIJST =
   "Jan, An, Mohammed, Sophie, Lucas, Fatma, David, Marie, Karim, Emma, Thomas, Sarah, Youssef, Lisa, Kevin";
 
-interface Bewaard {
-  tekst: string;
-  afwezig: string[];
-}
+/** Zoveel tekens bewaart de databank van één lijst. */
+export const MAX_KLASLIJST = 5000;
+
+const BEGIN: EigenKlaslijst = { tekst: VOORBEELDLIJST, afwezig: [] };
 
 /** Namen uit de invoer: gescheiden door komma of nieuwe regel, zonder dubbels. */
 export function leesNamen(tekst: string): string[] {
@@ -47,35 +50,24 @@ export interface Klaslijst {
   iedereenAanwezig: () => void;
   /** Klaar met laden uit de browseropslag; tot dan tonen we de lijst nog niet. */
   geladen: boolean;
+  /** Hangt de lijst aan het account van de leraar, of zit ze alleen in deze browser? */
+  opAccount: boolean;
 }
 
 export function useKlaslijst(): Klaslijst {
-  const [tekst, setTekst] = useState(VOORBEELDLIJST);
-  const [afwezig, setAfwezig] = useState<string[]>([]);
-  const [geladen, setGeladen] = useState(false);
-
   // Wat je vorige les intypte, staat er nog. Afwezigheden ook: een les duurt zelden één dag.
-  useEffect(() => {
-    try {
-      const bewaard = localStorage.getItem(OPSLAG);
-      if (bewaard) {
-        const inhoud = JSON.parse(bewaard) as Partial<Bewaard>;
-        if (typeof inhoud.tekst === "string") setTekst(inhoud.tekst);
-        if (Array.isArray(inhoud.afwezig)) setAfwezig(inhoud.afwezig.filter((n) => typeof n === "string"));
-      }
-    } catch {
-      // Geen opslag of onleesbare inhoud: dan begin je met de voorbeeldlijst.
-    }
-    setGeladen(true);
-  }, []);
+  const bewaard = useEigenBewaard<EigenKlaslijst>("klaslijst", OPSLAG, BEGIN);
+  const { zet, geladen, opAccount } = bewaard;
+  const tekst = typeof bewaard.waarde.tekst === "string" ? bewaard.waarde.tekst : "";
+  const afwezig = useMemo(
+    () => (Array.isArray(bewaard.waarde.afwezig) ? bewaard.waarde.afwezig.filter((n) => typeof n === "string") : []),
+    [bewaard.waarde.afwezig]
+  );
 
-  const bewaar = useCallback((nieuweTekst: string, nieuwAfwezig: string[]) => {
-    try {
-      localStorage.setItem(OPSLAG, JSON.stringify({ tekst: nieuweTekst, afwezig: nieuwAfwezig }));
-    } catch {
-      // Niet erg; de tools werken ook zonder onthouden.
-    }
-  }, []);
+  const bewaar = useCallback(
+    (nieuweTekst: string, nieuwAfwezig: string[]) => zet({ tekst: nieuweTekst, afwezig: nieuwAfwezig }),
+    [zet]
+  );
 
   const namen = leesNamen(tekst);
 
@@ -83,10 +75,9 @@ export function useKlaslijst(): Klaslijst {
   const afwezigInLijst = afwezig.filter((n) => namen.includes(n));
 
   const zetTekst = useCallback(
-    (nieuw: string) => {
-      setTekst(nieuw);
+    (ruw: string) => {
+      const nieuw = ruw.slice(0, MAX_KLASLIJST);
       const overblijvend = afwezig.filter((n) => leesNamen(nieuw).includes(n));
-      setAfwezig(overblijvend);
       bewaar(nieuw, overblijvend);
     },
     [afwezig, bewaar]
@@ -97,14 +88,12 @@ export function useKlaslijst(): Klaslijst {
       const nieuw = afwezig.includes(naam)
         ? afwezig.filter((n) => n !== naam)
         : [...afwezig, naam];
-      setAfwezig(nieuw);
       bewaar(tekst, nieuw);
     },
     [afwezig, tekst, bewaar]
   );
 
   const iedereenAanwezig = useCallback(() => {
-    setAfwezig([]);
     bewaar(tekst, []);
   }, [tekst, bewaar]);
 
@@ -118,5 +107,6 @@ export function useKlaslijst(): Klaslijst {
     wissel,
     iedereenAanwezig,
     geladen,
+    opAccount,
   };
 }

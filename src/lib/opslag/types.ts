@@ -10,7 +10,9 @@ import {
   OefeningKort,
   Tekening,
   Quizresultaat,
+  Vakgroep,
   VorigeVersie,
+  Zichtbaarheid,
   WedstrijdAntwoord,
   WedstrijdSpeler,
 } from "@/lib/types";
@@ -30,8 +32,9 @@ export interface Opslag {
   /* Materiaal */
 
   /**
-   * Het overzicht voor een leraar: wat gedeeld is met de organisatie plus het eigen
-   * materiaal, zonder de inhoud. Wie niet aangemeld is, krijgt niets.
+   * Het overzicht voor een leraar: wat gedeeld is met de organisatie of met een van zijn
+   * vakgroepen, plus het eigen materiaal, zonder de inhoud. Wie niet aangemeld is, krijgt
+   * niets.
    */
   zichtbareOefeningen(kijker: Eigenaar | null): Promise<OefeningKort[]>;
   /** Het eigen materiaal met inhoud erbij, voor wie er vragen uit wil halen (opfrissen). */
@@ -46,6 +49,11 @@ export interface Opslag {
    * weggehaalde omslagfoto.
    */
   vervangOefening(oefening: Exercise): Promise<void>;
+  /**
+   * Zet met wie de oefening gedeeld is. Bij een vakgroep hoort haar id; in de andere
+   * gevallen verdwijnt de groep van de oefening.
+   */
+  deelOefening(id: string, zichtbaarheid: Zichtbaarheid, groepId?: string): Promise<void>;
   /** De versie van vóór de laatste aanpassing, of null als er geen is. */
   vorigeVersie(id: string): Promise<VorigeVersie | null>;
   /** Zet de vorige versie terug. Wat er nu staat, wordt zelf de vorige versie. */
@@ -185,8 +193,31 @@ export interface Opslag {
   voegBeheerderToe(adres: string, door: string): Promise<void>;
   verwijderBeheerder(adres: string): Promise<void>;
 
+  /* Vakgroepen: collega's die onder elkaar delen */
+
+  /** De vakgroepen waar dit aanmeldadres in zit. */
+  vakgroepen(adres: string): Promise<Vakgroep[]>;
+  maakVakgroep(groep: Vakgroep): Promise<void>;
+  /** Alleen de maker of een beheerder: de naam of de leden aanpassen. */
+  wijzigVakgroep(id: string, wijziging: Partial<Pick<Vakgroep, "naam" | "leden">>): Promise<void>;
+  /** Een lid stapt zelf uit de groep. */
+  verlaatVakgroep(id: string, adres: string): Promise<void>;
+  /** Wat met de groep gedeeld was, blijft bij wie het maakte, maar de leden zien het niet meer. */
+  verwijderVakgroep(id: string): Promise<void>;
+
+  /* Eigen instellingen van een leraar: de klaslijst en het digibord, op elk toestel */
+
+  /** Volg wat de leraar bewaarde; null zolang er niets staat. */
+  volgEigen<T>(gebruikerId: string, naam: EigenNaam, bij: (data: (T & { bijgewerkt: string }) | null) => void): () => void;
+  bewaarEigen<T extends object>(gebruikerId: string, naam: EigenNaam, data: T & { bijgewerkt: string }): Promise<void>;
+
   /* Gespreid herhalen: van de cursist zelf, voor niemand anders leesbaar */
 
   herhalingen(gebruikerId: string): Promise<Herhaling[]>;
   bewaarHerhaling(gebruikerId: string, herhaling: Herhaling): Promise<void>;
+  /** Meerdere tegelijk, bijvoorbeeld alle vragen van een quiz die net af is. */
+  bewaarHerhalingen(gebruikerId: string, herhalingen: Herhaling[]): Promise<void>;
 }
+
+/** Wat een leraar voor zichzelf bewaart. */
+export type EigenNaam = "klaslijst" | "digibord";

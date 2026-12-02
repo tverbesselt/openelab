@@ -3,21 +3,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Share2,
-  CalendarClock,
-  Printer,
-  Trophy,
-  Presentation,
-  Pencil,
-} from "lucide-react";
+import { ArrowLeft, Share2, CalendarClock, CalendarPlus, Printer, Trophy, Presentation, Pencil } from "lucide-react";
 import { opslag, useOefening } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Herhaling } from "@/lib/types";
 import { WERKVORMEN, inhoudSamenvatting, isKlassikaal, magMateriaalBeheren } from "@/lib/labels";
 import { kanAanpassen, klassikaleStart } from "@/werkvormen/register";
 import { plan, sleutel, datumInWoorden, type Zelfoordeel } from "@/lib/herhalen";
+import { herhaalbareIds, planNaQuiz, planVoorMorgen } from "@/lib/herhaalkaarten";
 import { WerkvormLeraar, WerkvormSpeler } from "@/werkvormen/Weergave";
 import { ShareModal } from "@/components/ShareModal";
 import { Studietip } from "@/components/Studietip";
@@ -36,6 +29,9 @@ export default function OefenPage() {
   const { data: exercise, laden, fout } = useOefening(id);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [volgendeKeer, setVolgendeKeer] = useState<string | null>(null);
+  /** Hoeveel vragen er net in de herhaalplanning kwamen; null zolang er niets gebeurde. */
+  const [ingepland, setIngepland] = useState<number | null>(null);
+  const herhalenAan = isAan("herhalen");
   // De speler alleen op het scherm: rustiger oefenen, of groot op het digibord.
   const volScherm = useVolledigScherm();
 
@@ -76,9 +72,25 @@ export default function OefenPage() {
   const meldQuizresultaat = useCallback(
     (foutVragen: string[], aantalVragen: number) => {
       opslag.stuurQuizresultaat(id, foutVragen, aantalVragen).catch(() => {});
+      // Wie aangemeld is, krijgt de vragen later terug: wat fout ging snel, de rest later.
+      if (!gebruikerId || !exercise || !herhalenAan) return;
+      const nieuw = planNaQuiz(exercise, foutVragen, planning.current);
+      if (nieuw.length === 0) return;
+      for (const herhaling of nieuw) planning.current.set(herhaling.id, herhaling);
+      setIngepland(nieuw.length);
+      opslag.bewaarHerhalingen(gebruikerId, nieuw).catch(() => {});
     },
-    [id]
+    [id, gebruikerId, exercise, herhalenAan]
   );
+
+  /** Zet alles uit deze oefening in de planning: morgen de eerste beurt. */
+  const planIn = useCallback(() => {
+    if (!gebruikerId || !exercise) return;
+    const nieuw = planVoorMorgen(exercise, planning.current);
+    for (const herhaling of nieuw) planning.current.set(herhaling.id, herhaling);
+    setIngepland(nieuw.length);
+    if (nieuw.length > 0) opslag.bewaarHerhalingen(gebruikerId, nieuw).catch(() => {});
+  }, [gebruikerId, exercise]);
 
   if (laden) {
     return <div className="h-64" aria-hidden />;
@@ -117,6 +129,10 @@ export default function OefenPage() {
   const speelKlassikaal =
     isLeraar && start && !isKlassikaal(exercise) && isAan(start.functie) ? start.href : null;
   const metKaarten = exercise.type === "flashcard" || exercise.type === "wordtrainer";
+  // Een quiz plant haar vragen zelf in zodra ze af is; bij de andere werkvormen kiest de cursist.
+  const metVragen = exercise.type === "quiz" || exercise.type === "lezen";
+  const kanHerhalen =
+    herhalenAan && !!gebruikerId && !metKaarten && herhaalbareIds(exercise).length > 0;
   // Eén zin onder de speler: waarom je het zo doet.
   const tip = WERKVORMEN[exercise.type].tip;
 
@@ -232,6 +248,43 @@ export default function OefenPage() {
               : "We onthouden wat je wist, zodat je kaarten op het juiste moment terugkomen op je startpagina: wat je niet wist morgen al, wat je wist pas na dagen."}
           </span>
         </p>
+      )}
+
+      {kanHerhalen && metVragen && (
+        <p className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2" role="status">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            {ingepland
+              ? "We onthouden welke vragen je juist had. Wat fout ging, staat al klaar bij Herhalen op je startpagina; wat juist was, komt pas na dagen terug."
+              : "Maak de vragen af, dan komen ze op het juiste moment terug op je startpagina: wat fout ging meteen, wat juist was pas na dagen."}
+          </span>
+        </p>
+      )}
+
+      {kanHerhalen && !metVragen && (
+        <div className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          {ingepland === null ? (
+            <span>
+              Wil je dit niet vergeten?{" "}
+              <button
+                onClick={planIn}
+                className="inline-flex items-center gap-1 font-bold text-merk-900 hover:underline"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+                Zet het in mijn herhaalplanning
+              </button>
+              . De vragen komen dan terug op je startpagina: morgen een eerste keer, daarna
+              telkens wat later.
+            </span>
+          ) : (
+            <span role="status">
+              {ingepland > 0
+                ? `${ingepland} ${ingepland === 1 ? "vraag komt" : "vragen komen"} morgen terug bij Herhalen op je startpagina.`
+                : "Deze oefening staat al in je herhaalplanning."}
+            </span>
+          )}
+        </div>
       )}
 
       {!isEigenaar && tip && <Studietip tekst={tip} className="max-w-lg mx-auto" />}

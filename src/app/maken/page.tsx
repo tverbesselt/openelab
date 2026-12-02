@@ -6,7 +6,7 @@ import { STANDAARD_TAAL } from "@/lib/spraak";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Zichtbaarheid } from "@/lib/types";
-import { eigenMappen } from "@/lib/labels";
+import { alsDeling, eigenMappen } from "@/lib/labels";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { ALLE_VORMEN, KEUZES, OUDE_NAMEN } from "@/components/maken/keuzes";
 import { Keuzescherm } from "@/components/maken/Keuzescherm";
@@ -60,8 +60,9 @@ export default function MakenPagina() {
 
   // Waar het resultaat terechtkomt: standaard privé, want niet alles hoeft gedeeld.
   const [zichtbaarheid, setZichtbaarheid] = useState<Zichtbaarheid>("prive");
+  const [groepId, setGroepId] = useState("");
   const [mapId, setMapId] = useState("");
-  const { mappen, setMappen, oefeningen } = useMateriaal();
+  const { mappen, setMappen, oefeningen, vakgroepen } = useMateriaal();
   // Vak, trefwoorden en beschrijving: waarmee collega's het terugvinden.
   const [vindbaarheid, setVindbaarheid] = useState(LEGE_VINDBAARHEID);
 
@@ -72,7 +73,7 @@ export default function MakenPagina() {
   const basis = () => ({
     creatorName: gebruiker?.naam ?? "Onbekend",
     creatorId: gebruiker?.id,
-    visibility: zichtbaarheid,
+    ...alsDeling(zichtbaarheid, groepId),
     shareCode: generateShortCode(),
     createdAt: new Date().toISOString().split("T")[0],
   });
@@ -136,6 +137,9 @@ export default function MakenPagina() {
       <Bestemming
         zichtbaarheid={zichtbaarheid}
         setZichtbaarheid={setZichtbaarheid}
+        groepen={vakgroepen}
+        groepId={groepId}
+        setGroepId={setGroepId}
         mapId={mapId}
         setMapId={setMapId}
         mappen={eigenMappen(mappen, gebruiker)}

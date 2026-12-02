@@ -45,7 +45,7 @@ export interface VormProps {
   /** De velden die elke oefening deelt: maker, zichtbaarheid, code, datum. */
   basis: () => Pick<
     Exercise,
-    "creatorName" | "creatorId" | "visibility" | "shareCode" | "createdAt"
+    "creatorName" | "creatorId" | "visibility" | "groepId" | "shareCode" | "createdAt"
   >;
   bezig: boolean;
   fout: string;

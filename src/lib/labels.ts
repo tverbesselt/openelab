@@ -1,5 +1,5 @@
-import { Lock, Building2, History, Presentation, AudioLines, type LucideIcon } from "lucide-react";
-import { DidacticGoal, Exercise, ExerciseType, Lesmap, OefeningKort, Zichtbaarheid } from "./types";
+import { Lock, Building2, History, Presentation, AudioLines, Users, type LucideIcon } from "lucide-react";
+import { DidacticGoal, Exercise, ExerciseType, Lesmap, OefeningKort, Vakgroep, Zichtbaarheid } from "./types";
 import { aantalVan } from "@/lib/oefeningKort";
 import { WERKVORMEN, WERKVORM_LIJST, aantalItems } from "@/werkvormen/register";
 
@@ -162,6 +162,12 @@ export const ZICHTBAARHEID: Record<
       "Je collega's zien dit niet in de bibliotheek. Cursisten met je code of QR-code kunnen wel oefenen.",
     icon: Lock,
   },
+  groep: {
+    label: "Een vakgroep",
+    kort: "vakgroep",
+    uitleg: "Alleen de collega's van de vakgroep die je kiest, vinden dit in de bibliotheek.",
+    icon: Users,
+  },
   organisatie: {
     label: "de hele school",
     kort: "gedeeld",
@@ -196,6 +202,46 @@ export interface Eigenaar {
   /** Firebase-uid, of het e-mailadres in demomodus. */
   id?: string;
   naam: string;
+  /** Het aanmeldadres, in kleine letters: daarmee is iemand lid van een vakgroep. */
+  adres?: string;
+}
+
+/**
+ * De keuze "wie mag dit zien" als velden van een oefening. Met een vakgroep delen zonder
+ * dat er een gekozen is, kan niet: dan blijft het materiaal privé.
+ */
+export function alsDeling(
+  zichtbaarheid: Zichtbaarheid,
+  groepId: string | undefined
+): { visibility: Zichtbaarheid; groepId?: string } {
+  if (zichtbaarheid !== "groep") return { visibility: zichtbaarheid };
+  return groepId ? { visibility: "groep", groepId } : { visibility: "prive" };
+}
+
+/**
+ * Een kopie van materiaal, als nieuw materiaal van deze leraar: eigen id, eigen code, en
+ * alleen voor hem zichtbaar, wat de bron ook was.
+ */
+export function kopieVan(bron: Exercise, maker: Eigenaar, code: string, titel = `${bron.title} (kopie)`): Exercise {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- deze velden horen bij de bron
+  const { groepId, verwijderdOp, ...rest } = bron;
+  return {
+    ...rest,
+    id: `kopie-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: titel,
+    creatorName: maker.naam,
+    creatorId: maker.id,
+    visibility: "prive",
+    shareCode: code,
+    createdAt: new Date().toISOString().split("T")[0],
+  } as Exercise;
+}
+
+/** Met wie een oefening gedeeld is, in woorden: "alleen ik", "vakgroep Frans", "gedeeld". */
+export function gedeeldMet(ex: { visibility: Zichtbaarheid; groepId?: string }, groepen: Vakgroep[]): string {
+  if (ex.visibility !== "groep") return ZICHTBAARHEID[ex.visibility].kort;
+  const groep = groepen.find((g) => g.id === ex.groepId);
+  return groep ? `vakgroep ${groep.naam}` : "een vakgroep";
 }
 
 function isVan(
@@ -232,15 +278,16 @@ export function isEigenMap(map: Lesmap, eigenaar: Eigenaar | null | undefined): 
 }
 
 /**
- * Wat deze persoon in de bibliotheek te zien krijgt: alles wat met de organisatie
- * gedeeld is, plus het eigen materiaal. Privé materiaal van een collega blijft weg.
+ * Wat deze persoon in de bibliotheek te zien krijgt: alles wat met de organisatie of met
+ * een van zijn vakgroepen gedeeld is, plus het eigen materiaal. Privé materiaal van een
+ * collega blijft weg. Van vakgroepen waar hij niet in zit, haalt de opslag niets op.
  */
 export function zichtbaarVoor<T extends Exercise | OefeningKort>(
   oefeningen: T[],
   eigenaar: Eigenaar | null | undefined
 ): T[] {
   return oefeningen.filter(
-    (ex) => ex.visibility === "organisatie" || isEigenMateriaal(ex, eigenaar)
+    (ex) => ex.visibility !== "prive" || isEigenMateriaal(ex, eigenaar)
   );
 }
 

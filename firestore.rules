@@ -11,6 +11,7 @@ rules_version = '2';
 //    in grootte, en alleen de leraar die het materiaal maakte, kan het lezen.
 //  - Wat een cursist over zijn eigen leren bijhoudt (gespreid herhalen), blijft van hem:
 //    niemand anders kan het lezen, ook de leraar niet.
+//  - Wat een leraar voor zichzelf bewaart (zijn klaslijst, zijn digibord), leest alleen hij.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -61,6 +62,13 @@ service cloud.firestore {
       return aangemeld() && data.creatorId == request.auth.uid;
     }
 
+    // Een vakgroep: collega's die onder elkaar delen. Lid is wie met zijn aanmeldadres in
+    // de ledenlijst staat.
+    function lidVan(groepId) {
+      return email() != ''
+        && email() in get(/databases/$(database)/documents/vakgroepen/$(groepId)).data.leden;
+    }
+
     function isOrganisatiemap(data) {
       return data.get('organisatie', false) == true;
     }
@@ -81,7 +89,10 @@ service cloud.firestore {
     // Wat elke oefening moet hebben, wie ze ook schrijft.
     function geldigeVelden(data) {
       return tekst(data.title, 200)
-        && data.visibility in ['prive', 'organisatie']
+        && data.visibility in ['prive', 'groep', 'organisatie']
+        // Wat met een vakgroep gedeeld is, zegt altijd met welke.
+        && (!('groepId' in data) || tekst(data.groepId, 100))
+        && (data.visibility != 'groep' || ('groepId' in data && data.groepId.size() >= 1))
         && tekst(data.shareCode, 12)
         && (!('vak' in data) || tekst(data.vak, 80))
         && (!('verwijderdOp' in data) || tekst(data.verwijderdOp, 40));
@@ -105,11 +116,22 @@ service cloud.firestore {
       // vragen en antwoorden, en alleen voor leraren.
       allow list: if isEigenaar(resource.data);
 
-      allow create: if isLeraar() && geldigMateriaal(request.resource.data);
+      // Met een vakgroep delen kan alleen wie er zelf in zit. Wat al met die groep gedeeld
+      // was, blijft aan te passen, ook voor wie intussen uit de groep stapte.
+      function magZoDelen() {
+        return request.resource.data.visibility != 'groep'
+          || lidVan(request.resource.data.groepId)
+          || (resource != null
+              && resource.data.visibility == 'groep'
+              && resource.data.get('groepId', null) == request.resource.data.groepId);
+      }
+
+      allow create: if isLeraar() && geldigMateriaal(request.resource.data) && magZoDelen();
       // De maker past zijn eigen materiaal aan. Een beheerder past gedeeld materiaal aan en
       // kan het overnemen: dan wordt hij de maker, bijvoorbeeld als een collega vertrok.
       allow update: if isLeraar()
         && geldigeVelden(request.resource.data)
+        && magZoDelen()
         && (isEigenaar(resource.data)
             ? request.resource.data.creatorId == resource.data.creatorId
             : beheertGedeeld(resource.data)
@@ -196,10 +218,15 @@ service cloud.firestore {
           && data.aantal is int
           && data.aantal >= 0
           && oefeningErna().creatorId == data.creatorId
-          && oefeningErna().visibility == data.visibility;
+          && oefeningErna().visibility == data.visibility
+          && oefeningErna().get('groepId', null) == data.get('groepId', null);
       }
+      // Wat met een vakgroep gedeeld is, zien alleen haar leden. De app vraagt het op per
+      // groep (visibility == 'groep' en groepId == ...), zodat de regel weet welke groep.
       allow read: if isLeraar()
-        && (resource.data.visibility == 'organisatie' || isEigenaar(resource.data));
+        && (resource.data.visibility == 'organisatie'
+            || isEigenaar(resource.data)
+            || (resource.data.visibility == 'groep' && lidVan(resource.data.groepId)));
       // Wie de oefening mag schrijven, schrijft ook haar regel: de maker, of een beheerder
       // bij gedeeld materiaal.
       allow create: if isLeraar()
@@ -282,6 +309,70 @@ service cloud.firestore {
         && tekst(request.resource.data.op, 40);
       allow update: if false;
       allow delete: if isBeheerder() && adres != email();
+    }
+
+    /* ── Vakgroepen: collega's die onder elkaar delen ────────────────────── */
+
+    // Elke leraar maakt een vakgroep en voegt collega's toe met hun aanmeldadres. De maker
+    // beheert de naam en de leden; een beheerder kan dat ook, bijvoorbeeld als de maker
+    // vertrok. Een lid kan er zelf uit stappen. Alleen de leden zien wie erin zit.
+    match /vakgroepen/{id} {
+      function geldigeGroep(d) {
+        return d.keys().hasOnly(['naam', 'leden', 'creatorId', 'creatorName', 'createdAt'])
+          && tekst(d.naam, 80)
+          && d.naam.size() >= 1
+          && d.leden is list
+          && d.leden.size() >= 1
+          && d.leden.size() <= 60
+          && tekst(d.creatorName, 100)
+          && tekst(d.createdAt, 40);
+      }
+
+      allow get: if isLeraar() && (email() in resource.data.leden || isBeheerder());
+      // De eigen groepen: de app vraagt naar de groepen waar het eigen adres in staat.
+      allow list: if isLeraar() && email() in resource.data.leden;
+      allow create: if isLeraar()
+        && request.resource.data.creatorId == request.auth.uid
+        && email() in request.resource.data.leden
+        && geldigeGroep(request.resource.data);
+      allow update: if isLeraar()
+        && request.resource.data.creatorId == resource.data.creatorId
+        && geldigeGroep(request.resource.data)
+        && ((isEigenaar(resource.data) && email() in request.resource.data.leden)
+            || isBeheerder()
+            // Een lid stapt eruit: alleen het eigen adres verdwijnt.
+            || (!isEigenaar(resource.data)
+                && email() in resource.data.leden
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leden'])
+                && request.resource.data.leden.toSet()
+                     == resource.data.leden.toSet().difference([email()].toSet())));
+      allow delete: if isLeraar() && (isEigenaar(resource.data) || isBeheerder());
+    }
+
+    /* ── Wat een leraar voor zichzelf bewaart: klaslijst en digibord ─────── */
+
+    // Zo vindt een leraar zijn klaslijst en zijn digibord terug op elk toestel waar hij zich
+    // aanmeldt. Alleen hijzelf leest en schrijft ze; ook een beheerder niet.
+    match /leraren/{gebruiker}/bewaard/{naam} {
+      function geldigBewaard(d) {
+        return tekst(d.bijgewerkt, 40)
+          && ((naam == 'klaslijst'
+                && d.keys().hasOnly(['tekst', 'afwezig', 'bijgewerkt'])
+                && tekst(d.tekst, 5000)
+                && d.afwezig is list
+                && d.afwezig.size() <= 300)
+              || (naam == 'digibord'
+                && d.keys().hasOnly(['doelen', 'opdracht', 'oefeningId', 'bijgewerkt'])
+                && d.doelen is list
+                && d.doelen.size() <= 5
+                && tekst(d.opdracht, 500)
+                && tekst(d.oefeningId, 100)));
+      }
+
+      allow read, delete: if isLeraar() && request.auth.uid == gebruiker;
+      allow create, update: if isLeraar()
+        && request.auth.uid == gebruiker
+        && geldigBewaard(request.resource.data);
     }
 
     /* ── Instellingen: iedereen leest, alleen een beheerder schrijft ─────── */

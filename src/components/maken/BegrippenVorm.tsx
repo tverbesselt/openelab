@@ -37,6 +37,7 @@ export default function BegrippenVorm(p: VormProps) {
         creatorName: maker.creatorName,
         creatorId: maker.creatorId,
         zichtbaarheid: maker.visibility,
+        groepId: maker.groepId,
         spraakTaal: p.spraakTaal,
       }
     );

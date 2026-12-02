@@ -62,7 +62,7 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
     const basis = collection(haalDb(), verzameling);
     return waar.length === 0
       ? basis
-      : query(basis, ...waar.map(([veld, waarde]) => where(veld, "==", waarde)));
+      : query(basis, ...waar.map(([veld, waarde, hoe]) => where(veld, hoe === "bevat" ? "array-contains" : "==", waarde)));
   };
 
   return {

@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { STANDAARD_TAAL } from "@/lib/spraak";
 import type { Exercise, ExerciseType, VorigeVersie, Zichtbaarheid } from "@/lib/types";
-import { WERKVORMEN, isEigenMateriaal, magMateriaalBeheren } from "@/lib/labels";
+import { WERKVORMEN, alsDeling, isEigenMateriaal, magMateriaalBeheren } from "@/lib/labels";
 import { VindbaarheidVelden } from "@/components/maken/VindbaarheidVelden";
 import { bekendeVakken, metVindbaarheid, vindbaarheidVan, type Vindbaarheid } from "@/lib/vindbaarheid";
 import { isBegrippenType } from "@/lib/begrippenBewerken";
@@ -45,7 +45,7 @@ export default function BewerkPagina() {
   const { status, isLeraar, isBeheerder, gebruiker } = useAuth();
   const { isAan } = useInstellingen();
   const { data: oefening, laden, fout: laadFout } = useOefening(id);
-  const { oefeningen } = useMateriaal();
+  const { oefeningen, vakgroepen } = useMateriaal();
   const magBeheren = !!oefening && magMateriaalBeheren(oefening, gebruiker, isBeheerder);
   const vorige = useGegevens<VorigeVersie | null>(magBeheren ? `oefening:${id}:vorige` : null, () =>
     opslag.vorigeVersie(id)
@@ -58,6 +58,7 @@ export default function BewerkPagina() {
   const [bewaard, setBewaard] = useState<Exercise | null>(null);
   // Leeg zolang de leraar niets kiest: dan geldt wat er nu bij de oefening staat.
   const [zichtbaarheid, setZichtbaarheid] = useState<Zichtbaarheid | null>(null);
+  const [groepId, setGroepId] = useState<string | null>(null);
   const [spraakTaal, setSpraakTaal] = useState<string | null>(null);
 
   if (status === "laden") return <div className="h-64" aria-hidden />;
@@ -114,6 +115,9 @@ export default function BewerkPagina() {
   }
 
   const huidigeZichtbaarheid = zichtbaarheid ?? oefening.visibility;
+  const huidigeGroepId = groepId ?? oefening.groepId ?? "";
+  // Wie het materiaal van een collega beheert, kiest niet uit zijn eigen vakgroepen.
+  const deling = alsDeling(huidigeZichtbaarheid, huidigeGroepId);
   const huidigeTaal = spraakTaal ?? oefening.didacticConfig.spraakTaal ?? STANDAARD_TAAL;
   const huidigeVindbaarheid = vindbaarheid ?? vindbaarheidVan(oefening);
 
@@ -146,11 +150,12 @@ export default function BewerkPagina() {
         title: nieuw.title,
         content: nieuw.content,
         didacticConfig: { ...oefening.didacticConfig, ...nieuw.didacticConfig },
-        visibility: huidigeZichtbaarheid,
+        ...deling,
       } as Exercise,
       huidigeVindbaarheid,
       true
     );
+    if (!deling.groepId) delete aangepast.groepId;
     // Alleen het quizformulier kiest een omslagfoto; daar kan ze ook weg.
     if (oefening.type === "quiz") {
       if (nieuw.cover) aangepast.cover = nieuw.cover;
@@ -173,7 +178,7 @@ export default function BewerkPagina() {
     basis: () => ({
       creatorName: oefening.creatorName,
       creatorId: oefening.creatorId,
-      visibility: huidigeZichtbaarheid,
+      ...deling,
       shareCode: oefening.shareCode,
       createdAt: oefening.createdAt,
     }),
@@ -192,6 +197,9 @@ export default function BewerkPagina() {
         <Bestemming
           zichtbaarheid={huidigeZichtbaarheid}
           setZichtbaarheid={setZichtbaarheid}
+          groepen={vanCollega ? [] : vakgroepen}
+          groepId={huidigeGroepId}
+          setGroepId={setGroepId}
           mapId=""
           setMapId={() => {}}
           mappen={[]}

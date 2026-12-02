@@ -53,6 +53,8 @@ Naast elke oefening staat een regel zonder inhoud in de verzameling `overzicht` 
 
 Een live-sessie en alles eronder krijgt een vervaldatum van 30 dagen (`SESSIE_BEWAARDAGEN`). De opslag vraagt die aan de databank met `vervaltNa`; Firestore wist het document met een vervalbeleid op het veld `vervalt` (`firestore.indexes.json`), de lokale databank ruimt op bij het opstarten. Wie leest, krijgt dat veld niet te zien. De regels weigeren in een sessie alles zonder geldige vervaldatum.
 
+Materiaal heeft drie zichtbaarheden: `prive`, `groep` (met `groepId`, een document in `vakgroepen`) en `organisatie`. Een vakgroep is een lijst van aanmeldadressen; de regels geven het materiaal van een groep alleen aan haar leden. Wat een leraar voor zichzelf bewaart (klaslijst, digibord), staat in `leraren/{uid}/bewaard/{naam}` en loopt via `src/lib/eigenBewaard.ts`, met een kopie in de browser. `src/lib/uitwisselen.ts` zet materiaal om naar een bestand en terug.
+
 Pagina's halen gegevens op met `useGegevens(sleutel, haal)` uit `src/lib/gegevens.ts`, of met de hooks die erop bouwen in `src/lib/opslag/index.ts` (`useMateriaal`, `useEigenOefeningen`, `useHerhalingen`, `useOefening`). Dat geeft elke pagina dezelfde laad- en fouttoestand en een geheugen per tabblad: dezelfde vraag gaat één keer de deur uit. Na een minuut, of zodra de app iets wegschreef dat de sleutel raakt, haalt de volgende pagina het opnieuw op. Afmelden wist het geheugen.
 
 ## 3. Beveiliging en identiteit

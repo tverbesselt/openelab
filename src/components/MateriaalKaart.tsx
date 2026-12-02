@@ -16,9 +16,11 @@ import {
   Trophy,
   Pencil,
   UserCheck,
+  Users,
+  Download,
 } from "lucide-react";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
-import { OefeningKort } from "@/lib/types";
+import { OefeningKort, Vakgroep, Zichtbaarheid } from "@/lib/types";
 import {
   WERKVORMEN,
   ZICHTBAARHEID,
@@ -46,7 +48,12 @@ interface MateriaalKaartProps {
   onInMap?: (ex: OefeningKort) => void;
   /** Alleen voor een beheerder, bij materiaal dat met de organisatie gedeeld is. */
   onInOrganisatiemap?: (ex: OefeningKort) => void;
-  onZichtbaarheid?: (ex: OefeningKort) => void;
+  /** Deel met heel de school, met een vakgroep (dan met haar id) of zet terug op privé. */
+  onZichtbaarheid?: (ex: OefeningKort, nieuw: Zichtbaarheid, groepId?: string) => void;
+  /** De vakgroepen van de kijker: om mee te delen, en om de naam van een groep te tonen. */
+  groepen?: Vakgroep[];
+  /** Bewaar deze oefening als bestand. */
+  onExporteer?: (ex: OefeningKort) => void;
   /** Alleen voor een beheerder, bij gedeeld materiaal van een collega: zelf de maker worden. */
   onOvernemen?: (ex: OefeningKort) => void;
   /** Staat de bibliotheek in selectiemodus, dan toont de kaart een vinkje. */
@@ -66,6 +73,8 @@ export function MateriaalKaart({
   onInMap,
   onInOrganisatiemap,
   onZichtbaarheid,
+  groepen = [],
+  onExporteer,
   onOvernemen,
   onSelecteer,
   geselecteerd,
@@ -79,6 +88,7 @@ export function MateriaalKaart({
   // Een Eenvoudige quiz kan ook klassikaal, als Quizwedstrijd.
   const alsWedstrijd = ex.type === "quiz" && ex.aantal > 0 && isAan("wedstrijd");
   const zichtbaarheid = ZICHTBAARHEID[ex.visibility];
+  const groep = ex.visibility === "groep" ? groepen.find((g) => g.id === ex.groepId) : undefined;
 
   return (
     <article
@@ -149,6 +159,16 @@ export function MateriaalKaart({
             </span>
           )}
 
+          {ex.visibility === "groep" && (
+            <span
+              className="px-2 py-0.5 rounded-md font-semibold bg-indigo-50 text-indigo-800 inline-flex items-center gap-1"
+              title={zichtbaarheid.uitleg}
+            >
+              <Users className="w-3 h-3" />
+              {groep ? `Vakgroep ${groep.naam}` : "Een vakgroep"}
+            </span>
+          )}
+
           <span>{isEigen ? "van jou" : ex.creatorName}</span>
 
           {ex.vak && (
@@ -199,16 +219,23 @@ export function MateriaalKaart({
                     In organisatiemap plaatsen
                   </MenuKnop>
                 )}
-                {magBeheren && onZichtbaarheid && (
-                  <MenuKnop
-                    icon={ex.visibility === "prive" ? Building2 : Lock}
-                    onClick={() => onZichtbaarheid(ex)}
-                  >
-                    {ex.visibility === "prive"
-                      ? "Delen met de hele school"
-                      : isEigen
-                        ? "Terugzetten op alleen ik"
-                        : "Uit de bibliotheek halen"}
+                {isEigen && onZichtbaarheid && ex.visibility !== "organisatie" && (
+                  <MenuKnop icon={Building2} onClick={() => onZichtbaarheid(ex, "organisatie")}>
+                    Delen met de hele school
+                  </MenuKnop>
+                )}
+                {isEigen &&
+                  onZichtbaarheid &&
+                  groepen
+                    .filter((g) => !(ex.visibility === "groep" && ex.groepId === g.id))
+                    .map((g) => (
+                      <MenuKnop key={g.id} icon={Users} onClick={() => onZichtbaarheid(ex, "groep", g.id)}>
+                        Delen met vakgroep {g.naam}
+                      </MenuKnop>
+                    ))}
+                {magBeheren && onZichtbaarheid && ex.visibility !== "prive" && (
+                  <MenuKnop icon={Lock} onClick={() => onZichtbaarheid(ex, "prive")}>
+                    {isEigen ? "Terugzetten op alleen ik" : "Uit de bibliotheek halen"}
                   </MenuKnop>
                 )}
                 {!isEigen && magBeheren && onOvernemen && (
@@ -219,6 +246,11 @@ export function MateriaalKaart({
                 {onKopieer && (
                   <MenuKnop icon={Copy} onClick={() => onKopieer(ex)}>
                     {isEigen ? "Dupliceren" : "Kopiëren naar mijn materiaal"}
+                  </MenuKnop>
+                )}
+                {onExporteer && (
+                  <MenuKnop icon={Download} onClick={() => onExporteer(ex)}>
+                    Bewaren als bestand
                   </MenuKnop>
                 )}
                 {magBeheren && onVerwijder && (

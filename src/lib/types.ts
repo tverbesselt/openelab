@@ -249,9 +249,10 @@ export interface DidacticConfig {
  * Wie ziet dit materiaal staan?
  *  - prive       enkel de leraar die het maakte. Cursisten met de code of QR-code kunnen
  *                het wél openen — dat is het hele punt van drempelloos oefenen.
+ *  - groep       de collega's van één vakgroep (zie Vakgroep); `groepId` zegt welke.
  *  - organisatie iedereen van de organisatie vindt het in de bibliotheek.
  */
-export type Zichtbaarheid = 'prive' | 'organisatie';
+export type Zichtbaarheid = 'prive' | 'groep' | 'organisatie';
 
 /**
  * Een schrijfopdracht: de cursist schrijft een tekst in de browser. Hoe die tekst tot stand
@@ -313,6 +314,8 @@ export interface OefeningBasis {
    */
   creatorId?: string;
   visibility: Zichtbaarheid;
+  /** Bij zichtbaarheid 'groep': de vakgroep die het ziet. */
+  groepId?: string;
   shareCode: string;
   /** Omslagfoto, op de kaart in de bibliotheek en bij de start van een quiz. */
   cover?: QuizMedia;
@@ -620,6 +623,33 @@ export interface Beheerder {
   adres: string;
   toegevoegdDoor?: string;
   op?: string;
+}
+
+/**
+ * Een vakgroep: collega's die materiaal met elkaar delen zonder dat heel de school het
+ * ziet. Elke leraar maakt er een aan en voegt collega's toe met hun aanmeldadres.
+ */
+export interface Vakgroep {
+  id: string;
+  naam: string;
+  /** De aanmeldadressen van de leden, in kleine letters. De maker zit er altijd bij. */
+  leden: string[];
+  creatorId: string;
+  creatorName: string;
+  createdAt: string;
+}
+
+/** Wat een leraar voor zichzelf bewaart en op elk toestel terugvindt. */
+export interface EigenKlaslijst {
+  /** De namen zoals de leraar ze typte. */
+  tekst: string;
+  afwezig: string[];
+}
+
+export interface EigenDigibord {
+  doelen: string[];
+  opdracht: string;
+  oefeningId: string;
 }
 
 /** De vorige versie van een aangepaste oefening, met wanneer ze vervangen werd. */
