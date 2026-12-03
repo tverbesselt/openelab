@@ -16,7 +16,7 @@ import type {
   WedstrijdSpeler,
 } from "@/lib/types";
 import { vulInhoudAan } from "@/lib/oefeningInhoud";
-import type { Schrijfwerk } from "@/lib/schrijven";
+import { SCHRIJFWERK_BEWAARDAGEN, type Schrijfwerk } from "@/lib/schrijven";
 import type { Databank, Document, Schrijfactie, Waar } from "./databank";
 import type { Opslag, CodeDoel } from "./types";
 
@@ -30,7 +30,8 @@ import type { Opslag, CodeDoel } from "./types";
  *   overzicht/{id}                  dezelfde oefening zonder inhoud, voor de lijsten van leraren
  *   oefeningen/{id}/inzendingen/{id} exit tickets, alleen leesbaar voor de maker
  *   oefeningen/{id}/resultaten/{id} anonieme quizresultaten, alleen voor de maker
- *   oefeningen/{id}/schrijfwerk/{apparaat}  schrijfopdracht: tekst, logboek en gesprek met de assistent, alleen voor de maker
+ *   oefeningen/{id}/schrijfwerk/{apparaat}  schrijfopdracht: tekst, logboek en gesprek met de assistent, alleen voor de maker;
+ *                                   vervalt 180 dagen na de laatste keer bewaren
  *   oefeningen/{id}/schrijfhulp/{apparaat}  schrijfassistent: tellers, alleen de server schrijft
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
@@ -580,7 +581,14 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
 
     async bewaarSchrijfwerk(oefeningId, werk) {
       const { id, ...data } = werk;
-      await db.schrijf({ soort: "zet", pad: `${OEFENINGEN}/${oefeningId}/schrijfwerk/${id}`, data });
+      // Elke keer dat de cursist bewaart, schuift de vervaldatum op: het werk verdwijnt een
+      // half jaar nadat er het laatst aan geschreven werd.
+      await db.schrijf({
+        soort: "zet",
+        pad: `${OEFENINGEN}/${oefeningId}/schrijfwerk/${id}`,
+        data,
+        vervaltNa: SCHRIJFWERK_BEWAARDAGEN,
+      });
     },
 
     async schrijfwerk(oefeningId) {

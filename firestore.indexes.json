@@ -6,6 +6,8 @@
     { "collectionGroup": "spelers", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
     { "collectionGroup": "quizantwoorden", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
     { "collectionGroup": "bord", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "tekeningen", "fieldPath": "vervalt", "ttl": true, "indexes": [] }
+    { "collectionGroup": "tekeningen", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "schrijfwerk", "fieldPath": "vervalt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "schrijfhulp", "fieldPath": "vervalt", "ttl": true, "indexes": [] }
   ]
 }

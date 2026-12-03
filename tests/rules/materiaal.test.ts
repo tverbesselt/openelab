@@ -14,6 +14,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  Timestamp,
 } from "firebase/firestore";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import {
@@ -495,8 +496,10 @@ describe("schrijfopdracht", () => {
     bewaardOp: NU,
     ingediend: false,
     afgekapt: false,
+    vervalt: Timestamp.fromMillis(Date.now() + 180 * DAG),
     ...extra,
   });
+  const DAG = 24 * 60 * 60 * 1000;
 
   beforeEach(async () => {
     await metRegelsUit(omgeving, async (d) => {
@@ -547,6 +550,18 @@ describe("schrijfopdracht", () => {
     await assertSucceeds(setDoc(doc(d, pad, "toestel-1"), werk({ gesprek })));
     await assertFails(setDoc(doc(d, pad, "toestel-2"), werk({ gesprek: "x".repeat(150001) })));
     await assertFails(setDoc(doc(d, pad, "toestel-3"), werk({ gesprek: [] })));
+  });
+
+  it("eist een vervaldatum, hoogstens een goed half jaar ver", async () => {
+    const d = db(omgeving, "anoniem");
+    const pad = "oefeningen/s1/schrijfwerk";
+    const { vervalt: _weg, ...zonder } = werk();
+    void _weg;
+    await assertFails(setDoc(doc(d, pad, "a"), zonder));
+    await assertFails(setDoc(doc(d, pad, "b"), werk({ vervalt: Timestamp.fromMillis(Date.now() + 200 * DAG) })));
+    await assertFails(setDoc(doc(d, pad, "c"), werk({ vervalt: Timestamp.fromMillis(Date.now() - DAG) })));
+    await assertFails(setDoc(doc(d, pad, "d"), werk({ vervalt: "2027-06-01" })));
+    await assertSucceeds(setDoc(doc(d, pad, "e"), werk({ vervalt: Timestamp.fromMillis(Date.now() + 30 * DAG) })));
   });
 
   it("de teller van de assistent schrijft alleen de server", async () => {

@@ -31,7 +31,7 @@ Leraren denken in **lesfases** (*voorkennis activeren*, *inoefenen*, *begrip con
 | --- | --- |
 | **Voorkennis activeren** | Live stemming (poll), woordwolk |
 | **Inoefenen** | Flashcards (met omkeren & voorlezen), woordtrainer (met uitspraak), paren koppelen, invulzinnen, zinnen bouwen, stappen in volgorde, sorteren, werkwoorden vervoegen, eindeloos rekenen |
-| **Begrip controleren** | Eenvoudige quiz (ook klassikaal, met tweede kans, foto/audio/video en vrije beelden uit Openverse), leestekst met vragen, open vraag met modelantwoord, **schrijfopdracht met procesweergave en optionele AI-schrijfassistent**, escaperoom, **teken uit je geheugen** (individueel en klassikaal) |
+| **Begrip controleren** | Eenvoudige quiz (ook klassikaal, met tweede kans, foto/audio/video en vrije beelden uit Openverse), leestekst met vragen, open vraag met modelantwoord, **schrijfopdracht met procesweergave, klasoverzicht, optionele AI-schrijfassistent en AI-samenvatting voor de leraar**, escaperoom, **teken uit je geheugen** (individueel en klassikaal) |
 | **Afsluiten** | Exit ticket met didactische standaardvragen |
 | **Live in de klas** | Snelle vraag (A–D), begripsmeter (groen/oranje/rood), quizwedstrijd (rustig of met punten, teams, podium), gezamenlijk whiteboard, teken uit je geheugen op het digibord |
 | **Klastools** | Klastimer met opdrachten, namenkiezer, groepenmaker, opfrisronde uit vorige lessen, digibordscherm met lesdoelen, audio naar tekst* |

@@ -14,12 +14,13 @@
  * samen met de tekst (oefeningen/{id}/schrijfwerk).
  */
 
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { demomodus, fout } from "@/lib/server/leraar";
 import { heeftProject, serverDatabank } from "@/lib/server/databank";
 import { sleutelStand } from "@/lib/server/openai";
-import { MAX_ANTWOORD, MAX_VRAAG, MAX_VRAGEN, berichtenVoorModel, niveauVan, type Bericht } from "@/lib/schrijfhulp";
-import { MAX_TEKST } from "@/lib/schrijven";
+import { vraagTaalmodel } from "@/lib/server/taalmodel";
+import { MAX_ANTWOORD, MAX_VRAAG, MAX_VRAGEN, berichtenVoorModel, niveauVan } from "@/lib/schrijfhulp";
+import { MAX_TEKST, SCHRIJFWERK_BEWAARDAGEN } from "@/lib/schrijven";
 import type { Schrijfopdracht } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -28,17 +29,8 @@ export const dynamic = "force-dynamic";
 /** Hoeveel vragen één schrijfopdracht per dag aankan, alle cursisten samen. */
 const PER_OPDRACHT_PER_DAG = 1_000;
 
-/*
- * Welk model antwoordt. Het eerste dat OpenAI kent, wint: zo blijft de assistent werken als
- * een model uit dienst gaat. OPENAI_SCHRIJFHULP_MODEL zet er een ander voor.
- */
-const MODELLEN = [process.env.OPENAI_SCHRIJFHULP_MODEL, "gpt-6-luna", "gpt-4o-mini"].filter(
-  (m): m is string => Boolean(m)
-);
-
 /** Ruim genoeg voor een antwoord van 120 woorden; de opdracht aan het model vraagt het kort. */
 const MAX_TOKENS = 500;
-const WACHT_MS = 30_000;
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/;
 const TOESTEL = /^[A-Za-z0-9][A-Za-z0-9_-]{5,63}$/;
@@ -89,20 +81,21 @@ type Telling = { soort: "ok"; over: number } | { soort: "cursist" } | { soort: "
 /*
  * De teller staat in Firestore (oefeningen/{id}/schrijfhulp), zodat hij een herstart en een
  * tweede serverinstantie overleeft. Alleen de server schrijft er; de regels laten wie de
- * oefening beheert lezen en wissen.
+ * oefening beheert lezen en wissen. De tellers vervallen samen met het schrijfwerk.
  */
 async function telInDatabank(oefeningId: string, toestel: string): Promise<Telling> {
   const db = await serverDatabank();
   const map = db.collection(`oefeningen/${oefeningId}/schrijfhulp`);
   const vandaag = new Date().toISOString().slice(0, 10);
+  const vervalt = Timestamp.fromMillis(Date.now() + SCHRIJFWERK_BEWAARDAGEN * 24 * 60 * 60 * 1000);
   return db.runTransaction(async (t): Promise<Telling> => {
     const [eigen, dag] = await Promise.all([t.get(map.doc(toestel)), t.get(map.doc("_dag"))]);
     const gevraagd = eigen.exists ? Number(eigen.get("aantal")) || 0 : 0;
     const vandaagGevraagd = dag.exists && dag.get("dag") === vandaag ? Number(dag.get("aantal")) || 0 : 0;
     if (gevraagd >= MAX_VRAGEN) return { soort: "cursist" };
     if (vandaagGevraagd >= PER_OPDRACHT_PER_DAG) return { soort: "dag" };
-    t.set(map.doc(toestel), { aantal: gevraagd + 1, laatst: FieldValue.serverTimestamp() });
-    t.set(map.doc("_dag"), { dag: vandaag, aantal: vandaagGevraagd + 1 });
+    t.set(map.doc(toestel), { aantal: gevraagd + 1, laatst: FieldValue.serverTimestamp(), vervalt });
+    t.set(map.doc("_dag"), { dag: vandaag, aantal: vandaagGevraagd + 1, vervalt });
     return { soort: "ok", over: MAX_VRAGEN - gevraagd - 1 };
   });
 }
@@ -126,67 +119,6 @@ async function telMee(oefeningId: string, toestel: string): Promise<Telling> {
     console.error("schrijfhulp: de teller in Firestore werkt niet, er wordt in het geheugen geteld", e);
     return telInGeheugen(oefeningId, toestel);
   }
-}
-
-/* ── Het taalmodel ─────────────────────────────────────────────────────── */
-
-type Antwoord =
-  | { soort: "ok"; tekst: string }
-  /** Dit model bestaat niet (meer): probeer het volgende. */
-  | { soort: "model" }
-  /** Dit model kent de instelling voor nadenken niet: probeer zonder. */
-  | { soort: "instelling" }
-  | { soort: "tegoed" }
-  | { soort: "fout" };
-
-async function vraagModel(sleutel: string, model: string, berichten: Bericht[], zonderNadenken: boolean): Promise<Antwoord> {
-  let antwoord: Response;
-  try {
-    antwoord = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${sleutel}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: berichten,
-        max_completion_tokens: MAX_TOKENS,
-        // Een kort antwoord op een schrijfvraag: het model hoeft er niet lang over na te denken,
-        // en nadenken telt mee in de tokens.
-        ...(zonderNadenken ? { reasoning_effort: "none" } : {}),
-      }),
-      signal: AbortSignal.timeout(WACHT_MS),
-    });
-  } catch {
-    return { soort: "fout" };
-  }
-
-  if (!antwoord.ok) {
-    const details = await antwoord.text().catch(() => "");
-    if (details.includes("insufficient_quota")) return { soort: "tegoed" };
-    if (antwoord.status === 404 || details.includes("model_not_found")) return { soort: "model" };
-    if (antwoord.status === 400 && zonderNadenken && details.includes("reasoning_effort")) return { soort: "instelling" };
-    // De details horen in de serverlogs, niet bij de cursist.
-    console.error("schrijfhulp: OpenAI gaf", antwoord.status, model, details.slice(0, 500));
-    return { soort: "fout" };
-  }
-
-  const data = (await antwoord.json().catch(() => null)) as {
-    choices?: { message?: { content?: string | null } }[];
-  } | null;
-  const tekst = (data?.choices?.[0]?.message?.content ?? "").trim();
-  return tekst ? { soort: "ok", tekst: tekst.slice(0, MAX_ANTWOORD) } : { soort: "fout" };
-}
-
-async function antwoordVan(sleutel: string, berichten: Bericht[]): Promise<Antwoord> {
-  for (const model of MODELLEN) {
-    for (const zonderNadenken of [true, false]) {
-      const antwoord = await vraagModel(sleutel, model, berichten, zonderNadenken);
-      if (antwoord.soort === "instelling") continue;
-      if (antwoord.soort === "model") break;
-      return antwoord;
-    }
-  }
-  console.error("schrijfhulp: geen van de modellen bestaat", MODELLEN.join(", "));
-  return { soort: "fout" };
 }
 
 /* ── De route ──────────────────────────────────────────────────────────── */
@@ -251,14 +183,16 @@ export async function POST(request: Request) {
     return fout(429, "De assistent kreeg vandaag al heel veel vragen bij deze opdracht. Probeer het morgen opnieuw.");
   }
 
-  const antwoord = await antwoordVan(
+  const antwoord = await vraagTaalmodel(
     sleutel,
-    berichtenVoorModel(toegang.opdracht, invoer.tekst, invoer.eerder, invoer.vraag)
+    berichtenVoorModel(toegang.opdracht, invoer.tekst, invoer.eerder, invoer.vraag),
+    MAX_TOKENS,
+    "schrijfhulp"
   );
   if (antwoord.soort === "tegoed") {
     return fout(503, "De assistent staat even stil. Zeg het tegen je leraar: het tegoed bij OpenAI is op.");
   }
   if (antwoord.soort !== "ok") return fout(502, NIET_BESCHIKBAAR);
 
-  return Response.json({ antwoord: antwoord.tekst, over: telling.over });
+  return Response.json({ antwoord: antwoord.tekst.slice(0, MAX_ANTWOORD), over: telling.over });
 }

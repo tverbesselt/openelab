@@ -49,6 +49,13 @@ export const MAX_TEKST = 50_000;
 export const MAX_LOG = 300_000;
 export const MAX_NAAM = 40;
 
+/**
+ * Hoe lang schrijfwerk bewaard blijft na de laatste keer dat de cursist het bewaarde. Daarna
+ * wist Firestore het vanzelf (vervalbeleid op `vervalt`, zie firestore.indexes.json). De
+ * regels aanvaarden geen latere vervaldatum dan 190 dagen.
+ */
+export const SCHRIJFWERK_BEWAARDAGEN = 180;
+
 /** Wat er van één cursist bewaard wordt. Alleen wie de oefening beheert, leest het. */
 export interface Schrijfwerk {
   /** Het toestel waarop geschreven werd: één werk per toestel. */

@@ -219,3 +219,21 @@ Goed om te weten:
 - Een leraar voegt een collega aan een vakgroep toe met het adres waarmee die zich aanmeldt. Het adres moet op een domein voor leraren zitten (Beheer > Toegang).
 - Een klaslijst of digibord dat al in de browser stond, gaat mee naar het account zodra de leraar aangemeld is.
 - Een bestand uit Open E-lab bevat alleen het materiaal zelf, geen resultaten van cursisten. Wat je inleest, komt binnen als privé materiaal.
+
+## 11. De schrijfopdracht: bewaartermijn en samenvatting
+
+Schrijfwerk van cursisten blijft niet voorgoed staan. Elk werk draagt een veld `vervalt`: 180 dagen nadat de cursist er het laatst aan schreef, wist Firestore de tekst, het logboek en het gesprek met de schrijfassistent. De nieuwe regels weigeren schrijfwerk zonder die vervaldatum.
+
+Een nieuwe installatie hoeft niets extra te doen. Gebruikt jouw school de schrijfopdracht al? Rol dan de app, de regels en het vervalbeleid kort na elkaar uit, bij voorkeur buiten de lesuren:
+
+1. **Rol de nieuwe app uit** (zie stap 5).
+2. **Rol de regels en het vervalbeleid uit:**
+
+   ```bash
+   npx firebase deploy --only firestore
+   ```
+
+Goed om te weten:
+
+- Schrijfwerk van vroeger heeft nog geen vervaldatum. Het blijft staan tot de cursist het opnieuw bewaart of de leraar het wist.
+- Met een sleutel van OpenAI (Beheer > OpenAI) en de schakelaar Schrijfassistent aan, kan een leraar één cursist of de hele klas laten samenvatten. De namen van cursisten gaan daarbij niet naar OpenAI, en de samenvatting wordt niet bewaard.

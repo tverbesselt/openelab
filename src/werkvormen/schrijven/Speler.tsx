@@ -356,7 +356,8 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
             )}
             <p className="text-sm text-slate-700 mt-2">
               Dat is er niet om je te betrappen. Zo kunnen jullie samen bekijken hoe je schrijft en wat je kan
-              helpen. Alleen je leraar ziet het.
+              helpen. Alleen je leraar ziet het. Een half jaar nadat je er het laatst aan schreef, wordt het
+              vanzelf gewist.
             </p>
           </div>
 

@@ -86,6 +86,14 @@ service cloud.firestore {
         && data.vervalt > request.time
         && data.vervalt < request.time + duration.value(40, 'd');
     }
+    // Schrijfwerk blijft langer staan dan een live-sessie, want de leraar bespreekt het nog
+    // met de cursist. Voorgoed blijft het niet: elk werk draagt een vervaldatum, hoogstens
+    // 190 dagen ver.
+    function vervaltBinnenHalfJaar(data) {
+      return data.vervalt is timestamp
+        && data.vervalt > request.time
+        && data.vervalt < request.time + duration.value(190, 'd');
+    }
     // Wat elke oefening moet hebben, wie ze ook schrijft.
     function geldigeVelden(data) {
       return tekst(data.title, 200)
@@ -173,9 +181,10 @@ service cloud.firestore {
         allow create, update: if toestel.size() <= 64
           && maker().type == 'schrijven'
           && request.resource.data.keys().hasOnly(
-               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt', 'gesprek'])
+               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt', 'gesprek', 'vervalt'])
           && request.resource.data.keys().hasAll(
-               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt'])
+               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt', 'vervalt'])
+          && vervaltBinnenHalfJaar(request.resource.data)
           && tekst(request.resource.data.naam, 40)
           && request.resource.data.naam.size() >= 1
           && tekst(request.resource.data.tekst, 50000)
