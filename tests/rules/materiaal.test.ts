@@ -539,4 +539,26 @@ describe("schrijfopdracht", () => {
     await assertFails(setDoc(doc(d, "oefeningen/q1/schrijfwerk", "g"), werk()));
     await assertFails(setDoc(doc(d, "oefeningen/bestaat-niet/schrijfwerk", "h"), werk()));
   });
+
+  it("aanvaardt het gesprek met de assistent, binnen de grens", async () => {
+    const d = db(omgeving, "anoniem");
+    const pad = "oefeningen/s1/schrijfwerk";
+    const gesprek = JSON.stringify([[1000, "c", "Is dit goed?"], [3000, "a", "Ja."]]);
+    await assertSucceeds(setDoc(doc(d, pad, "toestel-1"), werk({ gesprek })));
+    await assertFails(setDoc(doc(d, pad, "toestel-2"), werk({ gesprek: "x".repeat(150001) })));
+    await assertFails(setDoc(doc(d, pad, "toestel-3"), werk({ gesprek: [] })));
+  });
+
+  it("de teller van de assistent schrijft alleen de server", async () => {
+    const pad = "oefeningen/s1/schrijfhulp";
+    await assertFails(setDoc(doc(db(omgeving, "anoniem"), pad, "toestel-1"), { aantal: 0 }));
+    await assertFails(setDoc(doc(db(omgeving, "leraar"), pad, "toestel-1"), { aantal: 0 }));
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, pad, "toestel-1"), { aantal: 30 }));
+    await assertFails(setDoc(doc(db(omgeving, "anoniem"), pad, "toestel-1"), { aantal: 0 }));
+    await assertFails(deleteDoc(doc(db(omgeving, "anoniem"), pad, "toestel-1")));
+    await assertFails(getDoc(doc(db(omgeving, "anoniem"), pad, "toestel-1")));
+    await assertFails(getDocs(collection(db(omgeving, "collega"), pad)));
+    await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), pad)));
+    await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), pad, "toestel-1")));
+  });
 });

@@ -3,6 +3,9 @@
 import React, { useState } from "react";
 import { Veld, Foutmelding, MaakKnop, Toelichting, INVOER } from "@/components/maken/Velden";
 import { bestaandVan, knopTekst, type VormProps } from "@/werkvormen/soorten";
+import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { AI_NIVEAUS, MAX_INSTRUCTIE, niveauVan } from "@/lib/schrijfhulp";
+import type { AiNiveau } from "@/lib/types";
 
 const MAX_OPDRACHT = 2000;
 
@@ -17,6 +20,19 @@ export function SchrijfVorm(p: VormProps) {
   const [opdracht, setOpdracht] = useState(begin?.opdracht ?? "");
   const [richtlijnen, setRichtlijnen] = useState(begin?.richtlijnen ?? "");
   const [minWoorden, setMinWoorden] = useState(begin?.minWoorden ? String(begin.minWoorden) : "");
+  const { isAan } = useInstellingen();
+  const [ai, setAi] = useState<AiNiveau>(niveauVan(begin).id);
+  // Leeg betekent: de voorkeuze van het gekozen niveau.
+  const [aiInstructie, setAiInstructie] = useState(begin?.aiInstructie ?? "");
+  // Wie een opdracht met assistent aanpast, ziet de keuze ook als de assistent intussen uit staat.
+  const toonAi = isAan("schrijfhulp") || ai !== "geen";
+  const voorkeuze = niveauVan({ ai }).instructie;
+
+  const kiesNiveau = (nieuw: AiNiveau) => {
+    setAi(nieuw);
+    // De aanpassing hoorde bij het vorige niveau.
+    setAiInstructie("");
+  };
 
   const maak = (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +41,7 @@ export function SchrijfVorm(p: VormProps) {
       return;
     }
     const aantal = Math.round(Number(minWoorden));
+    const eigen = aiInstructie.trim();
 
     p.bewaar([
       {
@@ -41,6 +58,8 @@ export function SchrijfVorm(p: VormProps) {
             opdracht: opdracht.trim(),
             richtlijnen: richtlijnen.trim(),
             minWoorden: Number.isFinite(aantal) && aantal > 0 ? Math.min(aantal, 5000) : 0,
+            ai,
+            aiInstructie: ai !== "geen" && eigen !== voorkeuze ? eigen : "",
           },
         },
         didacticConfig: {
@@ -103,6 +122,63 @@ export function SchrijfVorm(p: VormProps) {
           className={`${INVOER} max-w-40`}
         />
       </Veld>
+
+      {toonAi && (
+        <fieldset className="space-y-3">
+          <legend className="block text-sm font-bold text-slate-800">Schrijfassistent (AI)</legend>
+          <p className="text-xs text-slate-500">
+            Mag de cursist tijdens het schrijven iets vragen aan een AI-assistent? Jij kiest hoeveel die mag
+            helpen. Je leest het hele gesprek achteraf, naast de tijdlijn.
+          </p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {AI_NIVEAUS.map((niveau) => (
+              <label
+                key={niveau.id}
+                className={`flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                  ai === niveau.id
+                    ? "border-merk-800 bg-merk-50"
+                    : "border-slate-300 bg-white hover:border-slate-400"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="ai-niveau"
+                  value={niveau.id}
+                  checked={ai === niveau.id}
+                  onChange={() => kiesNiveau(niveau.id)}
+                  className="mt-0.5 accent-merk-800"
+                />
+                <span>
+                  <span className="block text-sm font-bold text-slate-900">{niveau.label}</span>
+                  <span className="block text-xs text-slate-600 mt-0.5">{niveau.uitleg}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          {ai !== "geen" && (
+            <>
+              <Veld
+                label="Wat de assistent mag"
+                hint="De voorkeuze voor dit niveau. Pas ze aan als je iets anders wil, bijvoorbeeld: 'Antwoord altijd in het Frans.'"
+              >
+                <textarea
+                  rows={5}
+                  value={aiInstructie || voorkeuze}
+                  onChange={(e) => setAiInstructie(e.target.value)}
+                  maxLength={MAX_INSTRUCTIE}
+                  className={INVOER}
+                />
+              </Veld>
+              <Toelichting>
+                De cursist leest vooraf dat zijn tekst en zijn vragen naar OpenAI gaan, zonder zijn naam, en dat jij
+                het gesprek ziet. Een cursist kan per opdracht hoogstens 30 vragen stellen. De assistent volgt jouw
+                afspraken meestal, maar niet altijd: lees het gesprek na als iets opvalt.
+              </Toelichting>
+            </>
+          )}
+        </fieldset>
+      )}
 
       <Toelichting>
         De cursist kiest een naam en leest vooraf wat er bijgehouden wordt: wat hij typt, plakt

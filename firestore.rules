@@ -173,7 +173,7 @@ service cloud.firestore {
         allow create, update: if toestel.size() <= 64
           && maker().type == 'schrijven'
           && request.resource.data.keys().hasOnly(
-               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt'])
+               ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt', 'gesprek'])
           && request.resource.data.keys().hasAll(
                ['naam', 'tekst', 'log', 'begonnenOp', 'bewaardOp', 'ingediend', 'afgekapt'])
           && tekst(request.resource.data.naam, 40)
@@ -183,7 +183,17 @@ service cloud.firestore {
           && tekst(request.resource.data.begonnenOp, 40)
           && tekst(request.resource.data.bewaardOp, 40)
           && request.resource.data.ingediend is bool
-          && request.resource.data.afgekapt is bool;
+          && request.resource.data.afgekapt is bool
+          // Het gesprek met de schrijfassistent. Ontbreekt bij een opdracht zonder assistent.
+          && (!('gesprek' in request.resource.data) || tekst(request.resource.data.gesprek, 150000));
+      }
+
+      // Schrijfassistent: hoe vaak elk toestel iets vroeg. Alleen de server schrijft hier
+      // (firebase-admin, voorbij deze regels): zo kan een cursist zijn teller niet terugzetten.
+      // Wie de oefening beheert, mag de tellers lezen en wissen.
+      match /schrijfhulp/{toestel} {
+        allow read, delete: if beheertOefening();
+        allow create, update: if false;
       }
 
       // Quizresultaten: welke vragen fout gingen, zonder wie het was. Zo ziet de leraar

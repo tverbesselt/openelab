@@ -13,9 +13,9 @@
  *   t  getypt
  *   p  geplakt, of in één keer ingevoegd (bijvoorbeeld gedicteerd of door een hulpmiddel)
  *   v  verplaatst: geknipt of gekopieerd uit de eigen tekst en elders weer geplakt
- * Een latere fase voegt er "a" aan toe, voor tekst die een AI-assistent aanreikte.
+ *   a  overgenomen uit een antwoord van de schrijfassistent (src/lib/schrijfhulp.ts)
  */
-export type Soort = "t" | "p" | "v";
+export type Soort = "t" | "p" | "v" | "a";
 
 /**
  * Eén wijziging. Kort gehouden, want een tekst van een uur telt er duizenden.
@@ -61,6 +61,11 @@ export interface Schrijfwerk {
   begonnenOp: string;
   bewaardOp: string;
   ingediend: boolean;
+  /**
+   * Het gesprek met de schrijfassistent, als JSON van Beurt[] (src/lib/schrijfhulp.ts).
+   * Ontbreekt bij een opdracht zonder assistent.
+   */
+  gesprek?: string;
   /** Het logboek zat vol: de tekst klopt, maar de laatste wijzigingen staan er niet meer in. */
   afgekapt: boolean;
 }
@@ -126,7 +131,7 @@ export function leesLog(json: string): Stap[] {
         typeof s[1] === "number" &&
         typeof s[2] === "number" &&
         typeof s[3] === "string" &&
-        (s[4] === "t" || s[4] === "p" || s[4] === "v") &&
+        (s[4] === "t" || s[4] === "p" || s[4] === "v" || s[4] === "a") &&
         typeof s[5] === "number"
     );
   } catch {
@@ -187,6 +192,9 @@ export interface Kengetallen {
   getypt: number;
   geplakt: number;
   verplaatst: number;
+  /** Hoeveel van de eindtekst uit een antwoord van de assistent komt, en in hoeveel keer. */
+  vanAssistent: number;
+  overnames: number;
   /** Hoe vaak er geplakt of in één keer ingevoegd werd, en het grootste stuk in tekens. */
   plakmomenten: number;
   grootstePlak: number;
@@ -206,6 +214,7 @@ export function kengetallen(log: Stap[]): Kengetallen {
   let actieveMs = 0;
   let pauzes = 0;
   let plakmomenten = 0;
+  let overnames = 0;
   let grootstePlak = 0;
   let gewist = 0;
   let getypteTekst = "";
@@ -225,6 +234,7 @@ export function kengetallen(log: Stap[]): Kengetallen {
       plakmomenten++;
       grootstePlak = Math.max(grootstePlak, nieuw.length);
     }
+    if (soort === "a" && nieuw) overnames++;
     if (soort === "t" && nieuw) {
       getypteTekst += nieuw;
       typMs += duur;
@@ -243,6 +253,8 @@ export function kengetallen(log: Stap[]): Kengetallen {
     getypt: lengte("t"),
     geplakt: lengte("p"),
     verplaatst: lengte("v"),
+    vanAssistent: lengte("a"),
+    overnames,
     plakmomenten,
     grootstePlak,
     gewist,

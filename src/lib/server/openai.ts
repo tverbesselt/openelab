@@ -1,5 +1,5 @@
 /*
- * Alleen op de server: welke sleutel van OpenAI inlezen gebruikt.
+ * Alleen op de server: welke sleutel van OpenAI inlezen en de schrijfassistent gebruiken.
  *
  * De sleutel kan op twee plaatsen staan:
  *   1. in het beheer van Open E-lab (Firestore: geheimen/openai). Niemand kan dat document
@@ -9,8 +9,7 @@
  * zonder de server opnieuw te starten.
  */
 
-const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "";
-const DATABANK = process.env.NEXT_PUBLIC_FIRESTORE_DATABASE || "(default)";
+import { heeftProject, serverDatabank } from "./databank";
 
 /** Hoe een sleutel van OpenAI er ongeveer uitziet. Een vangnet voor typfouten. */
 export function lijktOpSleutel(x: unknown): x is string {
@@ -34,21 +33,7 @@ const BEWAAR_MS = 30_000;
 let onthouden: { stand: SleutelStand; tot: number } | null = null;
 
 async function uitBeheer(): Promise<string | null> {
-  const { initializeApp, getApps, cert, applicationDefault } = await import("firebase-admin/app");
-  const { getFirestore } = await import("firebase-admin/firestore");
-  // Op App Hosting / Cloud Run gebruikt de server de standaardidentiteit. Elders (Vercel,
-  // Docker, eigen server) kan een serviceaccount-JSON in FIREBASE_SERVICE_ACCOUNT staan.
-  const serviceaccount = process.env.FIREBASE_SERVICE_ACCOUNT;
-  const app =
-    getApps().find((a) => a.name === "openelab-server") ??
-    initializeApp(
-      {
-        projectId: PROJECT,
-        credential: serviceaccount ? cert(JSON.parse(serviceaccount)) : applicationDefault(),
-      },
-      "openelab-server"
-    );
-  const db = DATABANK === "(default)" ? getFirestore(app) : getFirestore(app, DATABANK);
+  const db = await serverDatabank();
   const snap = await db.collection("geheimen").doc("openai").get();
   const sleutel = snap.exists ? snap.get("sleutel") : null;
   return lijktOpSleutel(sleutel) ? sleutel.trim() : null;
@@ -59,7 +44,7 @@ export async function sleutelStand(vers = false): Promise<SleutelStand> {
 
   let beheer: string | null = null;
   let serverToegang = false;
-  if (PROJECT) {
+  if (heeftProject) {
     try {
       beheer = await uitBeheer();
       serverToegang = true;

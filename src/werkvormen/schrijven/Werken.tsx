@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Inbox, Pause, Play, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Download, Inbox, Pause, Play, Trash2 } from "lucide-react";
 import { opslag } from "@/lib/opslag";
 import { bestandsnaam, datumTijd, downloadCsv } from "@/lib/csv";
 import {
@@ -17,11 +17,13 @@ import {
   type Soort,
   type Stap,
 } from "@/lib/schrijven";
+import { aantalVragen, leesGesprek, type Beurt } from "@/lib/schrijfhulp";
 import type { LeraarProps } from "../soorten";
 
 /*
  * Wat cursisten schreven, voor wie de schrijfopdracht beheert: per cursist de kengetallen,
- * en een tijdlijn die toont hoe de tekst gegroeid is.
+ * en een tijdlijn die toont hoe de tekst gegroeid is. Was er een schrijfassistent, dan staat
+ * het gesprek erbij en heeft wat de cursist ervan overnam een eigen kleur.
  */
 
 export default function Werken({ oefening }: LeraarProps<"schrijven">) {
@@ -31,6 +33,7 @@ export default function Werken({ oefening }: LeraarProps<"schrijven">) {
 interface Rij {
   werk: Schrijfwerk;
   log: Stap[];
+  gesprek: Beurt[];
   k: Kengetallen;
 }
 
@@ -39,6 +42,7 @@ const KLEUR: Record<Soort, string> = {
   t: "",
   p: "bg-amber-100 text-amber-950 rounded-sm",
   v: "underline decoration-sky-600 decoration-2 underline-offset-2",
+  a: "bg-violet-100 text-violet-950 rounded-sm",
 };
 
 function WerkenVanLeraar({ oefeningId, titel }: { oefeningId: string; titel: string }) {
@@ -57,7 +61,7 @@ function WerkenVanLeraar({ oefeningId, titel }: { oefeningId: string; titel: str
     () =>
       (werken ?? []).map((werk) => {
         const log = leesLog(werk.log);
-        return { werk, log, k: kengetallen(log) };
+        return { werk, log, gesprek: leesGesprek(werk.gesprek), k: kengetallen(log) };
       }),
     [werken]
   );
@@ -75,6 +79,8 @@ function WerkenVanLeraar({ oefeningId, titel }: { oefeningId: string; titel: str
         "Getypt (%)",
         "Geplakt (%)",
         "Verplaatst (%)",
+        "Van de assistent (%)",
+        "Vragen aan de assistent",
         "Plakmomenten",
         "Grootste plakmoment (tekens)",
         "Gewist (tekens)",
@@ -82,7 +88,7 @@ function WerkenVanLeraar({ oefeningId, titel }: { oefeningId: string; titel: str
         "Woorden per minuut",
         "Tekst",
       ],
-      ...rijen.map(({ werk, k }) => [
+      ...rijen.map(({ werk, k, gesprek }) => [
         werk.naam,
         werk.ingediend ? "ja" : "nee",
         datumTijd(werk.bewaardOp),
@@ -91,6 +97,8 @@ function WerkenVanLeraar({ oefeningId, titel }: { oefeningId: string; titel: str
         aandeel(k.getypt, k.tekens),
         aandeel(k.geplakt, k.tekens),
         aandeel(k.verplaatst, k.tekens),
+        aandeel(k.vanAssistent, k.tekens),
+        aantalVragen(gesprek),
         k.plakmomenten,
         k.grootstePlak,
         k.gewist,
@@ -196,8 +204,9 @@ function WerkRij({
   onWissel: () => void;
   onVerwijder: () => void;
 }) {
-  const { werk, log, k } = rij;
+  const { werk, log, gesprek, k } = rij;
   const geplakt = aandeel(k.geplakt, k.tekens);
+  const vragen = aantalVragen(gesprek);
 
   return (
     <>
@@ -222,23 +231,26 @@ function WerkRij({
             {k.woorden} {k.woorden === 1 ? "woord" : "woorden"} · {alsDuur(k.actieveMs)} geschreven ·{" "}
             <span className={geplakt >= 30 ? "font-bold text-amber-800" : undefined}>{geplakt}% geplakt</span>
             {k.plakmomenten > 0 && ` in ${k.plakmomenten} keer`}
+            {vragen > 0 &&
+              ` · ${vragen} ${vragen === 1 ? "vraag" : "vragen"} aan de assistent, ${aandeel(k.vanAssistent, k.tekens)}% overgenomen`}
           </span>
         </span>
       </button>
 
       {open && (
         <div className="px-4 pb-4 border-t border-slate-100">
-          <Cijfers k={k} />
+          <Cijfers k={k} vragen={vragen} />
           {werk.afgekapt && (
             <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3">
               Het logboek van deze tekst zat vol. De tijdlijn toont niet alles; de eindtekst hieronder klopt wel.
             </p>
           )}
           {log.length > 0 ? (
-            <Tijdlijn log={log} />
+            <Tijdlijn log={log} gesprek={gesprek} />
           ) : (
             <p className="text-sm text-slate-500 mt-3">Er is nog niets geschreven.</p>
           )}
+          {gesprek.length > 0 && <Gesprek gesprek={gesprek} />}
           {werk.afgekapt && (
             <div className="mt-3">
               <h3 className="text-xs font-bold text-slate-800 mb-1">Eindtekst</h3>
@@ -260,7 +272,7 @@ function WerkRij({
   );
 }
 
-function Cijfers({ k }: { k: Kengetallen }) {
+function Cijfers({ k, vragen }: { k: Kengetallen; vragen: number }) {
   const cijfers: [label: string, waarde: string][] = [
     ["Woorden", String(k.woorden)],
     ["Schrijftijd", alsDuur(k.actieveMs)],
@@ -271,6 +283,12 @@ function Cijfers({ k }: { k: Kengetallen }) {
     ["Pauzes van 1 min of langer", String(k.pauzes)],
     ["Typtempo", k.woordenPerMinuut > 0 ? `${k.woordenPerMinuut} woorden/min` : "te weinig getypt"],
   ];
+  if (vragen > 0 || k.vanAssistent > 0) {
+    cijfers.push(
+      ["Vragen aan de assistent", String(vragen)],
+      ["Van de assistent overgenomen", `${aandeel(k.vanAssistent, k.tekens)}%`]
+    );
+  }
   return (
     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mt-3">
       {cijfers.map(([label, waarde]) => (
@@ -290,8 +308,17 @@ interface Moment {
   tekst: string;
 }
 
-/** De momenten die een leraar wil terugvinden: plakken, lange pauzes, grote wisbeurten. */
-function momenten(log: Stap[]): Moment[] {
+/** Een vraag in één regel, voor de lijst van momenten. */
+function kort(tekst: string, max = 70): string {
+  const plat = tekst.replace(/\s+/g, " ").trim();
+  return plat.length > max ? `${plat.slice(0, max - 1)}…` : plat;
+}
+
+/**
+ * De momenten die een leraar wil terugvinden: plakken, lange pauzes, grote wisbeurten, en
+ * wat er aan de assistent gevraagd of van hem overgenomen werd.
+ */
+function momenten(log: Stap[], gesprek: Beurt[]): Moment[] {
   const lijst: Moment[] = [];
   let vorigEinde: number | null = null;
   log.forEach(([tijd, , gewist, tekst, soort, duur], i) => {
@@ -301,6 +328,9 @@ function momenten(log: Stap[]): Moment[] {
     if (soort === "p" && tekst) {
       lijst.push({ na: i + 1, tijd, tekst: `${tekst.length} tekens geplakt of in één keer ingevoegd` });
     }
+    if (soort === "a" && tekst) {
+      lijst.push({ na: i + 1, tijd, tekst: `${tekst.length} tekens overgenomen van de assistent` });
+    }
     if (soort === "v" && tekst) {
       lijst.push({ na: i + 1, tijd, tekst: `${tekst.length} tekens verplaatst binnen de eigen tekst` });
     }
@@ -309,13 +339,19 @@ function momenten(log: Stap[]): Moment[] {
     }
     vorigEinde = tijd + duur;
   });
-  return lijst;
+  for (const [tijd, wie, tekst] of gesprek) {
+    if (wie !== "c") continue;
+    // De tijdlijn springt naar de tekst zoals ze was toen de vraag gesteld werd.
+    const na = log.filter((stap) => stap[0] <= tijd).length;
+    lijst.push({ na, tijd, tekst: `Vraag aan de assistent: ${kort(tekst)}` });
+  }
+  return lijst.sort((a, b) => a.tijd - b.tijd);
 }
 
 /** Hoe snel de tijdlijn afspeelt: zoveel stappen per seconde. */
 const STAPPEN_PER_SECONDE = 6;
 
-function Tijdlijn({ log }: { log: Stap[] }) {
+function Tijdlijn({ log, gesprek }: { log: Stap[]; gesprek: Beurt[] }) {
   const [stap, setStap] = useState(log.length);
   const [speelt, setSpeelt] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -337,7 +373,8 @@ function Tijdlijn({ log }: { log: Stap[] }) {
   }, [speelt, log.length]);
 
   const stukken = useMemo(() => speelAf(log, stap), [log, stap]);
-  const lijst = useMemo(() => momenten(log), [log]);
+  const lijst = useMemo(() => momenten(log, gesprek), [log, gesprek]);
+  const metAssistent = gesprek.length > 0 || log.some((stap) => stap[4] === "a");
   const tijd = stap === 0 ? 0 : log[stap - 1][0] + log[stap - 1][5];
 
   const speel = () => {
@@ -395,6 +432,11 @@ function Tijdlijn({ log }: { log: Stap[] }) {
         <span>
           <span className={KLEUR.v}>Onderstreept</span>: verplaatst binnen de eigen tekst
         </span>
+        {metAssistent && (
+          <span>
+            <span className={`${KLEUR.a} px-1`}>Paars</span>: overgenomen uit een antwoord van de assistent
+          </span>
+        )}
       </p>
 
       {lijst.length > 0 && (
@@ -420,5 +462,32 @@ function Tijdlijn({ log }: { log: Stap[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Het gesprek met de schrijfassistent, zoals de cursist het voerde. */
+function Gesprek({ gesprek }: { gesprek: Beurt[] }) {
+  return (
+    <details className="mt-4 group">
+      <summary className="cursor-pointer text-xs font-bold text-slate-800 inline-flex items-center gap-1.5">
+        <Bot className="w-3.5 h-3.5 text-violet-700" />
+        Gesprek met de assistent ({aantalVragen(gesprek)} {aantalVragen(gesprek) === 1 ? "vraag" : "vragen"})
+      </summary>
+      <ol className="mt-2 space-y-2">
+        {gesprek.map(([tijd, wie, tekst], i) => (
+          <li key={i} className="flex gap-3 text-xs">
+            <span className="font-mono tabular-nums text-slate-500 shrink-0 w-14 pt-2">{alsKlok(tijd)}</span>
+            <p
+              className={`flex-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 ${
+                wie === "c" ? "bg-slate-50 border border-slate-200 text-slate-900" : "bg-violet-50 text-violet-950"
+              }`}
+            >
+              <span className="font-bold">{wie === "c" ? "Cursist: " : "Assistent: "}</span>
+              {tekst}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

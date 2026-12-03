@@ -40,7 +40,7 @@ const GROEPNAMEN: Record<(typeof FUNCTIEGROEPEN)[number]["id"], string> = {
   live: "Live in de klas",
   klastools: "Klastools",
   cursist: "Voor cursisten",
-  spraak: "Spraak (OpenAI)",
+  spraak: "Met OpenAI: spraak en schrijfassistent",
 };
 
 /** Functies die geen eigen werkvorm zijn, en dus geen label in WERKVORMEN hebben. */
@@ -72,6 +72,11 @@ const EXTRA: Record<string, { label: string; uitleg: string }> = {
   audiotekst: {
     label: "Audio naar tekst",
     uitleg: "Klastool: wat de leraar zegt, verschijnt bijna live als tekst.",
+  },
+  schrijfhulp: {
+    label: "Schrijfassistent",
+    uitleg:
+      "Bij een schrijfopdracht kiest de leraar of cursisten een AI-assistent iets mogen vragen, en hoeveel die mag helpen.",
   },
 };
 
@@ -649,13 +654,13 @@ function Spraak() {
       ? "Inlezen gebruikt de sleutel die hier in het beheer staat."
       : stand.bron === "omgeving"
         ? "Inlezen gebruikt de sleutel uit de serveromgeving (OPENAI_API_KEY). Een sleutel hier gaat daar boven."
-        : "Er is geen sleutel. Inlezen en Audio naar tekst werken niet.";
+        : "Er is geen sleutel. Inlezen, Audio naar tekst en de schrijfassistent werken niet.";
 
   return (
     <Blok
       icon={Mic}
-      titel="Spraak"
-      uitleg="Inlezen en Audio naar tekst gebruiken Whisper van OpenAI (ongeveer 0,006 dollar per minuut). Zet hier een eigen sleutel om deze functie in te schakelen."
+      titel="OpenAI"
+      uitleg="Inlezen en Audio naar tekst gebruiken Whisper van OpenAI (ongeveer 0,006 dollar per minuut). De schrijfassistent gebruikt een taalmodel op dezelfde sleutel: een cursist kan per opdracht hoogstens 30 vragen stellen. Zet hier een eigen sleutel om deze functies in te schakelen."
     >
       <div className="space-y-4">
         <p

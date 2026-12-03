@@ -31,13 +31,13 @@ Leraren denken in **lesfases** (*voorkennis activeren*, *inoefenen*, *begrip con
 | --- | --- |
 | **Voorkennis activeren** | Live stemming (poll), woordwolk |
 | **Inoefenen** | Flashcards (met omkeren & voorlezen), woordtrainer (met uitspraak), paren koppelen, invulzinnen, zinnen bouwen, stappen in volgorde, sorteren, werkwoorden vervoegen, eindeloos rekenen |
-| **Begrip controleren** | Eenvoudige quiz (ook klassikaal, met tweede kans, foto/audio/video en vrije beelden uit Openverse), leestekst met vragen, open vraag met modelantwoord, **schrijfopdracht met procesweergave**, escaperoom, **teken uit je geheugen** (individueel en klassikaal) |
+| **Begrip controleren** | Eenvoudige quiz (ook klassikaal, met tweede kans, foto/audio/video en vrije beelden uit Openverse), leestekst met vragen, open vraag met modelantwoord, **schrijfopdracht met procesweergave en optionele AI-schrijfassistent**, escaperoom, **teken uit je geheugen** (individueel en klassikaal) |
 | **Afsluiten** | Exit ticket met didactische standaardvragen |
 | **Live in de klas** | Snelle vraag (A–D), begripsmeter (groen/oranje/rood), quizwedstrijd (rustig of met punten, teams, podium), gezamenlijk whiteboard, teken uit je geheugen op het digibord |
 | **Klastools** | Klastimer met opdrachten, namenkiezer, groepenmaker, opfrisronde uit vorige lessen, digibordscherm met lesdoelen, audio naar tekst* |
 | **Voor cursisten** | Gespreid herhalen, afdrukbare werkbladen en Cornell-notitiebladen, studeertips |
 
-\* *Inlezen* (teksten inspreken in de maakformulieren) en *Audio naar tekst* gebruiken Whisper van OpenAI met een eigen API-sleutel (in te stellen onder **Beheer > Spraak**).
+\* *Inlezen* (teksten inspreken in de maakformulieren) en *Audio naar tekst* gebruiken Whisper van OpenAI met een eigen API-sleutel (in te stellen onder **Beheer > OpenAI**). De *schrijfassistent* bij een schrijfopdracht gebruikt een taalmodel op dezelfde sleutel; de leraar kiest per opdracht of hij mag helpen plannen, feedback geven of mee schrijven.
 
 Cursisten en leerlingen doen mee via een **code van zes tekens of QR-code** — zonder account en zonder app te installeren. Met een account onthoudt Open E-lab hun herhaalplanning.
 
@@ -53,7 +53,7 @@ Via de beheerpagina (`/beheer`) past een beheerder Open E-lab zonder code aan:
 - **Werkvormen en functies:** schakel elke werkvorm of klastool per school aan of uit. Uitgeschakelde items verdwijnen uit menu's terwijl bestaand materiaal bewaard blijft.
 - **Didactische tips:** schakel tips voor leraren en studeertips voor cursisten afzonderlijk aan of uit.
 - **Toegang:** stel e-maildomeinen voor leraren en cursisten in (eventueel met een patroon als beide op hetzelfde domein zitten).
-- **Spraak (optioneel):** voeg een OpenAI-sleutel toe voor inlezen en audio naar tekst (alleen de server kan de sleutel lezen).
+- **OpenAI (optioneel):** voeg een OpenAI-sleutel toe voor inlezen, audio naar tekst en de schrijfassistent (alleen de server kan de sleutel lezen).
 
 Meer details: [docs/BEHEER.md](docs/BEHEER.md).
 

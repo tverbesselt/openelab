@@ -265,7 +265,17 @@ export interface Schrijfopdracht {
   richtlijnen: string;
   /** Richtgetal voor de lengte. 0 = geen. */
   minWoorden: number;
+  /**
+   * Wat de schrijfassistent mag doen. Ontbreekt of "geen": er is geen assistent. Zie
+   * src/lib/schrijfhulp.ts.
+   */
+  ai?: AiNiveau;
+  /** Hoe de assistent zich gedraagt, als de leraar de voorkeuze aanpaste. Leeg = de voorkeuze. */
+  aiInstructie?: string;
 }
+
+/** Hoeveel een AI-assistent mag helpen bij een schrijfopdracht. */
+export type AiNiveau = "geen" | "plannen" | "feedback" | "partner";
 
 /**
  * Wat er in `content` zit, per werkvorm. Elke werkvorm heeft alleen zijn eigen velden, en

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, PenLine } from "lucide-react";
+import { Bot, CheckCircle2, Eye, Loader2, PenLine, Send } from "lucide-react";
 import { opslag, apparaatId } from "@/lib/opslag";
 import {
   MAX_LOG,
@@ -14,6 +14,19 @@ import {
   type Soort,
   type Stap,
 } from "@/lib/schrijven";
+import {
+  BEURTEN_MEE,
+  MAX_VRAAG,
+  MAX_VRAGEN,
+  aantalVragen,
+  bewaarGesprek,
+  komtVanAssistent,
+  leesGesprek,
+  niveauVan,
+  type Beurt,
+  type Niveau,
+} from "@/lib/schrijfhulp";
+import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import type { Schrijfopdracht } from "@/lib/types";
 import type { SpelerProps } from "../soorten";
 
@@ -25,6 +38,10 @@ import type { SpelerProps } from "../soorten";
  * kwam of verdween, wanneer, en of het getypt of geplakt is. Tekst en logboek blijven op het
  * toestel staan en gaan om de halve minuut naar de leraar. Teruglezen van de server kan de
  * cursist niet: wie verder wil schrijven, doet dat op hetzelfde toestel.
+ *
+ * Liet de leraar een schrijfassistent toe, dan staat die onder het schrijfvlak. Het gesprek
+ * gaat mee naar de leraar, en wat de cursist uit een antwoord in zijn tekst zet, krijgt in
+ * het logboek een eigen herkomst.
  *
  * Een leraar die de oefening bekijkt, ziet hetzelfde scherm als proef: daar wordt niets
  * van bewaard.
@@ -45,6 +62,7 @@ interface Klad {
   naam: string;
   tekst: string;
   log: Stap[];
+  gesprek: Beurt[];
   begonnenOp: string;
   ingediend: boolean;
   afgekapt: boolean;
@@ -62,6 +80,7 @@ function leesKlad(oefeningId: string): Klad | null {
       naam: klad.naam,
       tekst: klad.tekst,
       log: leesLog(JSON.stringify(klad.log ?? [])),
+      gesprek: leesGesprek(JSON.stringify(klad.gesprek ?? [])),
       begonnenOp: klad.begonnenOp,
       ingediend: klad.ingediend === true,
       afgekapt: klad.afgekapt === true,
@@ -76,6 +95,7 @@ interface Werk {
   naam: string;
   tekst: string;
   log: Stap[];
+  gesprek: Beurt[];
   begonnenOp: string;
   ingediend: boolean;
   afgekapt: boolean;
@@ -94,6 +114,11 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
   const [tekst, setTekst] = useState("");
   const [stand, setStand] = useState<Stand>({ soort: "stil" });
   const [bezig, setBezig] = useState(false);
+  const [gesprek, setGesprek] = useState<Beurt[]>([]);
+  const { isAan } = useInstellingen();
+  // Geen assistent als de leraar er geen koos, of als de beheerder hem uitzette.
+  const niveau = niveauVan(isAan("schrijfhulp") ? opdracht : null);
+  const metAssistent = niveau.id !== "geen";
 
   const werk = useRef<Werk | null>(null);
   /** Wat de volgende wijziging is, als er net geplakt of gesleept werd. */
@@ -108,6 +133,7 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
       werk.current = { ...klad, logGrootte: JSON.stringify(klad.log).length, teBewaren: false };
       setNaam(klad.naam);
       setTekst(klad.tekst);
+      setGesprek(klad.gesprek);
       setFase(klad.ingediend ? "ingediend" : "schrijven");
     } else {
       setFase("welkom");
@@ -122,6 +148,7 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
         naam: w.naam,
         tekst: w.tekst,
         log: w.log,
+        gesprek: w.gesprek,
         begonnenOp: w.begonnenOp,
         ingediend: w.ingediend,
         afgekapt: w.afgekapt,
@@ -147,6 +174,7 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
         bewaardOp: nu.toISOString(),
         ingediend: w.ingediend,
         afgekapt: w.afgekapt,
+        ...(w.gesprek.length > 0 ? { gesprek: bewaarGesprek(w.gesprek) } : {}),
       });
       setStand({ soort: "bewaard", om: nu.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) });
       return true;
@@ -190,6 +218,7 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
       naam: gekozen,
       tekst: "",
       log: [],
+      gesprek: [],
       begonnenOp: new Date().toISOString(),
       ingediend: false,
       afgekapt: false,
@@ -227,7 +256,12 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
   /** Er komt tekst van buiten het typen: onthoud voor de volgende wijziging wat het is. */
   const meldInvoegen = (ingevoegd: string) => {
     const zelfde = (a: string, b: string) => a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n");
-    volgende.current = ingevoegd && zelfde(ingevoegd, eigenKnipsel.current) ? "v" : "p";
+    volgende.current =
+      ingevoegd && zelfde(ingevoegd, eigenKnipsel.current)
+        ? "v"
+        : komtVanAssistent(ingevoegd, werk.current?.gesprek ?? [])
+          ? "a"
+          : "p";
     // Leverde het niets op (bijvoorbeeld een leeg klembord), dan geldt het niet voor wat volgt.
     setTimeout(() => {
       volgende.current = null;
@@ -261,6 +295,17 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
     w.teBewaren = true;
     bewaarKlad();
     setFase("schrijven");
+  };
+
+  /** Een vraag en het antwoord erop komen bij het werk, en gaan mee naar de leraar. */
+  const voegBeurtenToe = (vraag: string, antwoord: string, gevraagdOp: number) => {
+    const w = werk.current;
+    if (!w) return;
+    const begin = new Date(w.begonnenOp).getTime();
+    w.gesprek = [...w.gesprek, [gevraagdOp - begin, "c", vraag], [Date.now() - begin, "a", antwoord]];
+    w.teBewaren = true;
+    setGesprek(w.gesprek);
+    bewaarKlad();
   };
 
   if (fase === "laden") return null;
@@ -299,8 +344,16 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
             <ul className="text-sm text-slate-700 list-disc pl-5 space-y-1">
               <li>wat je typte, en wat je weer wiste;</li>
               <li>wat je plakte uit een andere plek;</li>
+              {metAssistent && <li>wat je aan de assistent vroeg, en wat je van hem overnam;</li>}
               <li>hoe lang je schreef en waar je pauzeerde.</li>
             </ul>
+            {metAssistent && (
+              <p className="text-sm text-slate-700 mt-2">
+                Bij deze opdracht is er een <strong>AI-assistent</strong>. {niveau.voorCursist} Je tekst en je
+                vragen gaan daarvoor naar OpenAI, zonder je naam. Zet er geen persoonlijke gegevens in die er niet
+                moeten staan.
+              </p>
+            )}
             <p className="text-sm text-slate-700 mt-2">
               Dat is er niet om je te betrappen. Zo kunnen jullie samen bekijken hoe je schrijft en wat je kan
               helpen. Alleen je leraar ziet het.
@@ -379,6 +432,16 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
         </section>
       )}
 
+      {fase === "schrijven" && metAssistent && (
+        <Assistent
+          oefeningId={oefeningId}
+          niveau={niveau}
+          gesprek={gesprek}
+          tekst={() => werk.current?.tekst ?? ""}
+          onBeurt={voegBeurtenToe}
+        />
+      )}
+
       {fase === "ingediend" && (
         <section className="bg-white rounded-2xl p-6 border border-slate-200 u-pop">
           <div className="text-center mb-4">
@@ -402,6 +465,161 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
           </button>
         </section>
       )}
+    </div>
+  );
+}
+
+/**
+ * De schrijfassistent: de cursist stelt een vraag, de server antwoordt binnen wat de leraar
+ * toeliet. De tekst van dit moment gaat mee, zodat de assistent weet waarover het gaat.
+ */
+function Assistent({
+  oefeningId,
+  niveau,
+  gesprek,
+  tekst,
+  onBeurt,
+}: {
+  oefeningId: string;
+  niveau: Niveau;
+  gesprek: Beurt[];
+  /** De tekst op het moment van de vraag. */
+  tekst: () => string;
+  onBeurt: (vraag: string, antwoord: string, gevraagdOp: number) => void;
+}) {
+  const [vraag, setVraag] = useState("");
+  const [wacht, setWacht] = useState<string | null>(null);
+  const [fout, setFout] = useState("");
+  const einde = useRef<HTMLDivElement | null>(null);
+  const over = MAX_VRAGEN - aantalVragen(gesprek);
+
+  useEffect(() => {
+    if (gesprek.length > 0 || wacht) einde.current?.scrollIntoView({ block: "nearest" });
+  }, [gesprek.length, wacht]);
+
+  const stel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const gesteld = vraag.trim();
+    if (!gesteld || wacht) return;
+    const gevraagdOp = Date.now();
+    setWacht(gesteld);
+    setVraag("");
+    setFout("");
+    try {
+      const antwoord = await fetch("/api/schrijfhulp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          oefeningId,
+          toestel: apparaatId(),
+          vraag: gesteld,
+          tekst: tekst(),
+          eerder: gesprek.slice(-BEURTEN_MEE).map(([, wie, wat]) => ({ wie, tekst: wat })),
+        }),
+      });
+      const data = (await antwoord.json().catch(() => ({}))) as { antwoord?: string; fout?: string };
+      if (!antwoord.ok || !data.antwoord) {
+        setFout(data.fout ?? "De assistent antwoordt nu niet. Schrijf gerust verder en probeer het straks opnieuw.");
+        setVraag(gesteld);
+        return;
+      }
+      onBeurt(gesteld, data.antwoord, gevraagdOp);
+    } catch {
+      setFout("Geen verbinding met de assistent. Schrijf gerust verder en probeer het straks opnieuw.");
+      setVraag(gesteld);
+    } finally {
+      setWacht(null);
+    }
+  };
+
+  return (
+    <section className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200" aria-label="Schrijfassistent">
+      <h2 className="text-sm font-extrabold text-merk-900 flex items-center gap-2">
+        <Bot className="w-4 h-4" />
+        Assistent
+      </h2>
+      <p className="text-xs text-slate-600 mt-1">
+        {niveau.voorCursist} Je leraar leest dit gesprek. Een AI kan zich vergissen: jij beslist wat in je tekst
+        komt.
+      </p>
+
+      {(gesprek.length > 0 || wacht) && (
+        <div className="mt-3 max-h-96 overflow-y-auto space-y-2 pr-1" role="log" aria-live="polite">
+          {gesprek.map(([, wie, wat], i) => (
+            <Ballon key={i} wie={wie} tekst={wat} />
+          ))}
+          {wacht && (
+            <>
+              <Ballon wie="c" tekst={wacht} />
+              <p className="text-xs text-slate-500 inline-flex items-center gap-2 px-1">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                De assistent denkt na ...
+              </p>
+            </>
+          )}
+          <div ref={einde} />
+        </div>
+      )}
+
+      {fout && (
+        <p role="alert" className="mt-3 text-xs font-semibold text-rose-800">
+          {fout}
+        </p>
+      )}
+
+      {over > 0 ? (
+        <form onSubmit={stel} className="mt-3 flex items-end gap-2">
+          <label className="flex-1">
+            <span className="sr-only">Je vraag aan de assistent</span>
+            <textarea
+              value={vraag}
+              onChange={(e) => setVraag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              rows={2}
+              maxLength={MAX_VRAAG}
+              placeholder="Stel je vraag ..."
+              className="w-full p-3 text-sm rounded-xl bg-white border border-veldrand text-slate-900 focus:border-merk-800 focus:ring-2 focus:ring-merk/40 focus:outline-none resize-y"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!vraag.trim() || wacht !== null}
+            className="shrink-0 px-4 py-3 rounded-xl bg-merk-800 hover:bg-merk-900 disabled:opacity-60 text-white font-bold text-sm transition-colors inline-flex items-center gap-2"
+          >
+            <Send className="w-4 h-4" />
+            Vraag
+          </button>
+        </form>
+      ) : (
+        <p className="mt-3 text-xs text-slate-600 bg-slate-50 rounded-xl p-3">
+          Je stelde {MAX_VRAGEN} vragen: meer kan bij deze opdracht niet. Schrijf nu zelf verder.
+        </p>
+      )}
+      {over > 0 && over <= 5 && (
+        <p className="mt-1.5 text-xs text-slate-500">
+          Nog {over} {over === 1 ? "vraag" : "vragen"} over.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Ballon({ wie, tekst }: { wie: "c" | "a"; tekst: string }) {
+  return (
+    <div className={wie === "c" ? "flex justify-end" : "flex justify-start"}>
+      <p
+        className={`max-w-[85%] text-sm whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 ${
+          wie === "c" ? "bg-merk-800 text-white" : "bg-slate-100 text-slate-900"
+        }`}
+      >
+        <span className="sr-only">{wie === "c" ? "Jij: " : "Assistent: "}</span>
+        {tekst}
+      </p>
     </div>
   );
 }

@@ -30,7 +30,8 @@ import type { Opslag, CodeDoel } from "./types";
  *   overzicht/{id}                  dezelfde oefening zonder inhoud, voor de lijsten van leraren
  *   oefeningen/{id}/inzendingen/{id} exit tickets, alleen leesbaar voor de maker
  *   oefeningen/{id}/resultaten/{id} anonieme quizresultaten, alleen voor de maker
- *   oefeningen/{id}/schrijfwerk/{apparaat}  schrijfopdracht: tekst en logboek, alleen voor de maker
+ *   oefeningen/{id}/schrijfwerk/{apparaat}  schrijfopdracht: tekst, logboek en gesprek met de assistent, alleen voor de maker
+ *   oefeningen/{id}/schrijfhulp/{apparaat}  schrijfassistent: tellers, alleen de server schrijft
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
  *   beheerders/{e-mail}             wie mee beheert (Beheer > Beheerders)
@@ -132,6 +133,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
       wisAllesAlsHetMag(`${pad}/inzendingen`),
       wisAllesAlsHetMag(`${pad}/resultaten`),
       wisAllesAlsHetMag(`${pad}/schrijfwerk`),
+      wisAllesAlsHetMag(`${pad}/schrijfhulp`),
       wisAllesAlsHetMag(`${pad}/versies`),
     ]);
     const acties: Schrijfactie[] = [
