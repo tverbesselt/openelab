@@ -3,11 +3,13 @@
 import React, { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { generateExercisesFromWordList } from "@/lib/didacticEngine";
+import { STANDAARD_TAAL } from "@/lib/spraak";
 import { leesBegrippen } from "@/lib/begrippen";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import type { VormProps } from "@/werkvormen/soorten";
 import { Veld, Foutmelding } from "./Velden";
 import { TaalKiezer } from "./TaalKiezer";
+import { KaartKiezer, kaartKeuzes } from "./KaartKiezer";
 
 /**
  * Eén lijst van begrippen wordt drie werkvormen tegelijk: flashcards, matching en een quiz.
@@ -17,6 +19,9 @@ export default function BegrippenVorm(p: VormProps) {
   const { isAan } = useInstellingen();
   const [titel, setTitel] = useState("");
   const [begrippen, setBegrippen] = useState("");
+  const [betekenisTaal, setBetekenisTaal] = useState(STANDAARD_TAAL);
+  const [betekenisEerst, setBetekenisEerst] = useState(false);
+  const [spreekVanzelf, setSpreekVanzelf] = useState(false);
 
   const maakUitBegrippen = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +44,8 @@ export default function BegrippenVorm(p: VormProps) {
         zichtbaarheid: maker.visibility,
         groepId: maker.groepId,
         spraakTaal: p.spraakTaal,
+        betekenisTaal,
+        kaart: kaartKeuzes(betekenisEerst, spreekVanzelf),
       }
     );
     p.bewaar([flashcardExercise, matchingExercise, quizExercise].filter((ex) => isAan(ex.type)));
@@ -83,7 +90,21 @@ export default function BegrippenVorm(p: VormProps) {
 
       <BegrippenVoorbeeld tekst={begrippen} />
 
-      <TaalKiezer waarde={p.spraakTaal} onWijzig={p.setSpraakTaal} wat="je begrippen" />
+      <TaalKiezer
+        waarde={p.spraakTaal}
+        onWijzig={p.setSpraakTaal}
+        wat="je begrippen"
+        betekenis={{ waarde: betekenisTaal, onWijzig: setBetekenisTaal }}
+      />
+
+      {isAan("flashcard") && (
+        <KaartKiezer
+          betekenisEerst={betekenisEerst}
+          onBetekenisEerst={setBetekenisEerst}
+          spreekVanzelf={spreekVanzelf}
+          onSpreekVanzelf={setSpreekVanzelf}
+        />
+      )}
 
       {p.bestemming}
 

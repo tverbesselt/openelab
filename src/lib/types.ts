@@ -243,6 +243,20 @@ export interface DidacticConfig {
    * Leeg = Nederlands. Zie src/lib/spraak.ts voor de talen.
    */
   spraakTaal?: string;
+  /**
+   * Alleen bij een begrippenlijst: de taal van de betekenis (de achterkant van de kaart).
+   * Leeg = Nederlands. Een lijst Engels-Engels, zoals vraag en antwoord of onregelmatige
+   * werkwoorden, zet hier ook "en-GB".
+   */
+  betekenisTaal?: string;
+  /**
+   * Alleen bij flashcards (ook in de woordentrainer). Aan: de kaart start met de betekenis
+   * en de cursist bedenkt het begrip. De lijst zelf blijft begrip;betekenis, zodat elke
+   * kant in de juiste taal klinkt.
+   */
+  betekenisEerst?: boolean;
+  /** Alleen bij flashcards. Aan: elke kant wordt voorgelezen zodra ze verschijnt. */
+  spreekVanzelf?: boolean;
 }
 
 /**

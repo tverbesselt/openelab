@@ -7,6 +7,7 @@ import {
   Zichtbaarheid,
 } from "./types";
 import { generateShortCode } from "./codes";
+import { STANDAARD_TAAL } from "./spraak";
 
 /**
  * Didactic Engine: Transformeert ruwe bron-inhoud (bijv. een woordenlijst)
@@ -22,6 +23,10 @@ export interface MateriaalOpties {
   groepId?: string;
   /** Taal van de voorleesknop, bijvoorbeeld "fr-FR". Leeg = Nederlands. */
   spraakTaal?: string;
+  /** Taal van de betekenis, als die niet Nederlands is. */
+  betekenisTaal?: string;
+  /** Keuzes voor de flashcards: welke kant eerst, en vanzelf voorlezen. */
+  kaart?: Pick<DidacticConfig, "betekenisEerst" | "spreekVanzelf">;
 }
 
 export function generateExercisesFromWordList(
@@ -29,12 +34,14 @@ export function generateExercisesFromWordList(
   wordItems: { word: string; translation: string; example?: string }[],
   opties: MateriaalOpties
 ): { flashcardExercise: Exercise; matchingExercise: Exercise; quizExercise: Exercise } {
-  const { creatorName, creatorId, zichtbaarheid = "prive", groepId, spraakTaal } = opties;
+  const { creatorName, creatorId, zichtbaarheid = "prive", groepId, spraakTaal, betekenisTaal } =
+    opties;
   const config: DidacticConfig = {
     showImmediateFeedback: true,
     allowRetryMissed: true,
     enableGamification: false,
     spraakTaal,
+    ...(betekenisTaal && betekenisTaal !== STANDAARD_TAAL && { betekenisTaal }),
   };
   const flashcards: FlashcardItem[] = wordItems.map((item, index) => ({
     id: `fc-${index}`,
@@ -84,7 +91,7 @@ export function generateExercisesFromWordList(
     shareCode: generateShortCode(),
     tags: ["Woordenschat", title],
     content: { flashcards },
-    didacticConfig: config,
+    didacticConfig: { ...config, ...opties.kaart },
     createdAt: new Date().toISOString().split("T")[0],
   };
 

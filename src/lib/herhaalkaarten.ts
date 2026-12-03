@@ -1,6 +1,8 @@
 import type { Exercise, FlashcardItem, Herhaling } from "./types";
 import { kaartUit, overDagen, plan, sleutel } from "./herhalen";
 import { opfrisItemsVan } from "./opfrissen";
+import { isBegrippenType } from "./begrippenBewerken";
+import { STANDAARD_TAAL } from "./spraak";
 
 /*
  * Gespreid herhalen voor elke werkvorm met een vraag en een antwoord.
@@ -26,6 +28,27 @@ export function kaartVoorHerhaling(ex: Exercise, kaartId: string): FlashcardItem
   const item = opfrisItemsVan(ex).find((i) => i.id === `${ex.id}-${kaartId}`);
   if (!item || !item.vraag.trim() || !item.antwoord.trim()) return null;
   return { id: kaartId, front: item.vraag, back: item.antwoord, exampleSentence: item.toelichting };
+}
+
+export interface KaartTalen {
+  voorkant: string;
+  achterkant: string;
+}
+
+/**
+ * In welke taal klinkt elke kant van een herhaalkaart? Dat hangt af van de oefening waar
+ * ze uit komt, niet van de herhaalpagina: daar staan kaarten uit verschillende oefeningen
+ * door elkaar.
+ *  - Een begrippenlijst (flashcards, matching, woorden): het begrip in de taal van de
+ *    oefening, de betekenis in de taal die de leraar ervoor koos, anders Nederlands.
+ *  - Elke andere werkvorm: vraag en antwoord staan in dezelfde taal, die van de oefening.
+ */
+export function talenVoorHerhaling(ex: Exercise): KaartTalen {
+  const taal = ex.didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
+  if (isBegrippenType(ex.type)) {
+    return { voorkant: taal, achterkant: ex.didacticConfig?.betekenisTaal ?? STANDAARD_TAAL };
+  }
+  return { voorkant: taal, achterkant: taal };
 }
 
 /**

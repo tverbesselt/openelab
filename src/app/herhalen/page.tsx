@@ -13,7 +13,7 @@ import {
   volgendeBeurt,
   type Zelfoordeel,
 } from "@/lib/herhalen";
-import { kaartVoorHerhaling } from "@/lib/herhaalkaarten";
+import { kaartVoorHerhaling, talenVoorHerhaling } from "@/lib/herhaalkaarten";
 import { FlashcardPlayer } from "@/werkvormen/flashcard/FlashcardPlayer";
 import { Studietip } from "@/components/Studietip";
 import { FunctiePoort } from "@/components/FunctiePoort";
@@ -91,6 +91,12 @@ function HerhalenPaginaInhoud() {
     },
     [gebruiker?.id, beurten]
   );
+
+  // Elke kaart klinkt in de taal van de oefening waar ze uit komt.
+  const talenVan = (kaartId: string) => {
+    const beurt = beurten?.find((b) => b.kaart.id === kaartId);
+    return beurt ? talenVoorHerhaling(beurt.oefening) : undefined;
+  };
 
   if (status === "laden" || laden || beurten === null) {
     return <div className="h-64" aria-hidden />;
@@ -182,6 +188,7 @@ function HerhalenPaginaInhoud() {
       <FlashcardPlayer
         cards={beurten.map((b) => b.kaart)}
         onBeoordeeld={onthoud}
+        talenVan={talenVan}
         naRonde="Klaar voor vandaag. Wat je niet wist, komt morgen terug. Wat je wist, later. Je hoeft niets te onthouden, dat doen wij."
       />
 

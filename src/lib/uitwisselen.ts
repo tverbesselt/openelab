@@ -164,6 +164,9 @@ function leesOefening(ruw: unknown, nummer: number): UitgevoerdeOefening | strin
       ...(config.tweedeKans === true && { tweedeKans: true }),
       ...(typeof config.timerSeconds === "number" && { timerSeconds: config.timerSeconds }),
       ...(typeof config.spraakTaal === "string" && { spraakTaal: config.spraakTaal.slice(0, 20) }),
+      ...(typeof config.betekenisTaal === "string" && { betekenisTaal: config.betekenisTaal.slice(0, 20) }),
+      ...(config.betekenisEerst === true && { betekenisEerst: true }),
+      ...(config.spreekVanzelf === true && { spreekVanzelf: true }),
     },
     tags: Array.isArray(ruw.tags)
       ? ruw.tags.filter((t): t is string => typeof t === "string").map((t) => t.slice(0, 60)).slice(0, 20)

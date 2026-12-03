@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import { leesBegrippen, schrijfBegrippen } from "@/lib/begrippen";
 import { begrippenVan, inhoudMetBegrippen, isBegrippenType } from "@/lib/begrippenBewerken";
 import type { Exercise } from "@/lib/types";
+import { STANDAARD_TAAL } from "@/lib/spraak";
 import { knopTekst, type VormProps } from "@/werkvormen/soorten";
 import { Veld, Foutmelding, MaakKnop, Toelichting, INVOER, INVOER_MONO } from "./Velden";
 import { TaalKiezer } from "./TaalKiezer";
+import { KaartKiezer, kaartKeuzes } from "./KaartKiezer";
 import { BegrippenVoorbeeld } from "./BegrippenVorm";
 
 /**
@@ -19,8 +21,20 @@ export default function BegrippenBewerkVorm(p: VormProps) {
   const [begrippen, setBegrippen] = useState(() =>
     bestaand ? schrijfBegrippen(begrippenVan(bestaand) ?? []) : ""
   );
+  const [betekenisTaal, setBetekenisTaal] = useState(
+    bestaand?.didacticConfig.betekenisTaal ?? STANDAARD_TAAL
+  );
+  const [betekenisEerst, setBetekenisEerst] = useState(
+    bestaand?.didacticConfig.betekenisEerst === true
+  );
+  const [spreekVanzelf, setSpreekVanzelf] = useState(
+    bestaand?.didacticConfig.spreekVanzelf === true
+  );
 
   if (!bestaand) return null;
+
+  // Matching heeft geen kaarten die je omdraait: daar valt niets te kiezen.
+  const metKaarten = bestaand.type === "flashcard" || bestaand.type === "wordtrainer";
 
   const bewaar = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,11 +47,27 @@ export default function BegrippenBewerkVorm(p: VormProps) {
     }
     p.setFout("");
 
+    // Wat uit staat, gaat weg uit de oefening in plaats van als "false" te blijven staan.
+    const rest = { ...bestaand.didacticConfig };
+    delete rest.betekenisTaal;
+    delete rest.betekenisEerst;
+    delete rest.spreekVanzelf;
+
     const aangepast = {
       ...bestaand,
       title: titel.trim(),
       content: inhoudMetBegrippen(bestaand as Parameters<typeof inhoudMetBegrippen>[0], items),
-      didacticConfig: { ...bestaand.didacticConfig, spraakTaal: p.spraakTaal },
+      didacticConfig: {
+        ...rest,
+        spraakTaal: p.spraakTaal,
+        ...(betekenisTaal !== STANDAARD_TAAL && { betekenisTaal }),
+        ...(metKaarten
+          ? kaartKeuzes(betekenisEerst, spreekVanzelf)
+          : {
+              ...(bestaand.didacticConfig.betekenisEerst && { betekenisEerst: true }),
+              ...(bestaand.didacticConfig.spreekVanzelf && { spreekVanzelf: true }),
+            }),
+      },
     } as Exercise;
     p.bewaar([aangepast]);
   };
@@ -75,7 +105,21 @@ export default function BegrippenBewerkVorm(p: VormProps) {
 
       <BegrippenVoorbeeld tekst={begrippen} />
 
-      <TaalKiezer waarde={p.spraakTaal} onWijzig={p.setSpraakTaal} wat="je begrippen" />
+      <TaalKiezer
+        waarde={p.spraakTaal}
+        onWijzig={p.setSpraakTaal}
+        wat="je begrippen"
+        betekenis={{ waarde: betekenisTaal, onWijzig: setBetekenisTaal }}
+      />
+
+      {metKaarten && (
+        <KaartKiezer
+          betekenisEerst={betekenisEerst}
+          onBetekenisEerst={setBetekenisEerst}
+          spreekVanzelf={spreekVanzelf}
+          onSpreekVanzelf={setSpreekVanzelf}
+        />
+      )}
 
       {p.bestemming}
 

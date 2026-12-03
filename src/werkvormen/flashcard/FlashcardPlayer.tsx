@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FlashcardItem, DidacticConfig } from "@/lib/types";
-import { spraakBeschikbaar, spreekUit, STANDAARD_TAAL } from "@/lib/spraak";
+import { spraakBeschikbaar, spreekUit, zwijg, STANDAARD_TAAL } from "@/lib/spraak";
 import type { Zelfoordeel } from "@/lib/herhalen";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
 import {
   RotateCw,
   Volume2,
+  VolumeX,
   CheckCircle2,
   AlertCircle,
   XCircle,
@@ -30,6 +31,11 @@ interface FlashcardPlayerProps {
    * meer", de herhaalpagina "wat je niet wist komt morgen terug".
    */
   naRonde?: string;
+  /**
+   * De taal van elke kant, per kaart. Voor de herhaalpagina, waar kaarten uit verschillende
+   * oefeningen door elkaar staan. Ontbreekt: de talen uit didacticConfig gelden voor alle kaarten.
+   */
+  talenVan?: (kaartId: string) => { voorkant: string; achterkant: string } | undefined;
 }
 
 const ALS_ZELFOORDEEL: Record<"mastered" | "review" | "failed", Zelfoordeel> = {
@@ -44,6 +50,7 @@ export function FlashcardPlayer({
   onComplete,
   onBeoordeeld,
   naRonde = "Stop hier gerust. Morgen weet je meer dan nu: je brein werkt door terwijl je slaapt.",
+  talenVan,
 }: FlashcardPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -60,22 +67,48 @@ export function FlashcardPlayer({
     kent, kent het echt (Studeren met succes, studeerkaart 1). De herhaalplanning blijft per
     kaart, in welke richting je ook oefent.
   */
-  const [andersom, setAndersom] = useState(false);
+  /*
+    De leraar kiest in welke richting de kaarten starten. "Andersom" is daarna altijd de
+    andere richting dan die start, zodat de knoppen voor de cursist blijven kloppen.
+  */
+  const startAndersom = didacticConfig?.betekenisEerst === true;
+  const [andersom, setAndersom] = useState(startAndersom);
+  const gedraaid = andersom !== startAndersom;
+
+  /* Vanzelf voorlezen: de leraar zet het klaar, de cursist kan het omzetten. */
+  const [spreekVanzelf, setSpreekVanzelf] = useState(didacticConfig?.spreekVanzelf === true);
 
   const currentCard = activeQueue[currentIndex];
 
   /*
-    De voorkant is het woord dat de cursist leert, de achterkant de Nederlandse betekenis.
-    Daarom klinkt de voorkant in de taal van de oefening en de achterkant altijd Nederlands:
-    anders leest een Nederlandse stem het Franse woord voor.
+    Elke kant heeft haar eigen taal. De voorkant is het woord dat de cursist leert, de
+    achterkant de betekenis: meestal Nederlands, maar bij een lijst Engels-Engels (vraag en
+    antwoord, onregelmatige werkwoorden) ook Engels. Anders leest een Nederlandse stem een
+    Engels woord voor.
   */
-  const taal = didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
+  const eigenTalen = currentCard ? talenVan?.(currentCard.id) : undefined;
+  const taal = eigenTalen?.voorkant ?? didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
+  const betekenisTaal =
+    eigenTalen?.achterkant ?? didacticConfig?.betekenisTaal ?? STANDAARD_TAAL;
+  const taalVan = (achterkant: boolean) => (achterkant ? betekenisTaal : taal);
   const speel = (tekst: string, achterkant: boolean) => {
-    spreekUit(tekst, achterkant ? STANDAARD_TAAL : taal);
+    spreekUit(tekst, taalVan(achterkant));
   };
 
   /** Welke kant van de kaart nu zichtbaar is, rekening houdend met de richting. */
   const toontAchterkant = isFlipped !== andersom;
+
+  /*
+    Elke kant klinkt zodra ze verschijnt. Een browser laat pas geluid toe na een eerste klik
+    op de pagina: de allereerste kaart kan dus stil blijven tot de cursist iets aanraakt.
+  */
+  const zichtbareTekst = currentCard ? (toontAchterkant ? currentCard.back : currentCard.front) : "";
+  useEffect(() => {
+    if (!spreekVanzelf || isCompleted || !zichtbareTekst) return;
+    spreekUit(zichtbareTekst, toontAchterkant ? betekenisTaal : taal);
+  }, [spreekVanzelf, isCompleted, zichtbareTekst, toontAchterkant, taal, betekenisTaal, currentCard?.id]);
+
+  useEffect(() => zwijg, []);
 
   const beoordeel = (oordeel: "mastered" | "review" | "failed") => {
     if (!currentCard) return;
@@ -113,7 +146,7 @@ export function FlashcardPlayer({
   };
 
   const oefenAndersom = () => {
-    setAndersom(true);
+    setAndersom(!startAndersom);
     beginOpnieuw();
   };
 
@@ -162,7 +195,7 @@ export function FlashcardPlayer({
           </button>
         )}
 
-        {!andersom && (
+        {!gedraaid && (
           <button
             onClick={oefenAndersom}
             className="w-full py-2.5 mb-3 rounded-xl bg-merk-50 hover:bg-merk/20 text-merk-900 font-bold text-sm transition-colors flex items-center justify-center gap-2"
@@ -179,7 +212,7 @@ export function FlashcardPlayer({
           Begin opnieuw met alle kaarten
         </button>
 
-        {!andersom && (
+        {!gedraaid && (
           <p className="mt-4 text-xs text-slate-500">
             Ook andersom? Wie een woord in twee richtingen kent, kent het echt.
           </p>
@@ -201,19 +234,37 @@ export function FlashcardPlayer({
       />
 
       {/* Richting: gewoon of andersom */}
-      <div className="flex justify-end -mt-3 mb-3">
+      <div className="flex flex-wrap justify-end gap-1 -mt-3 mb-3">
+        {spraakBeschikbaar() && (
+          <button
+            onClick={() => {
+              if (spreekVanzelf) zwijg();
+              setSpreekVanzelf(!spreekVanzelf);
+            }}
+            aria-pressed={spreekVanzelf}
+            title="Hoor elke kaart zodra ze verschijnt."
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+              spreekVanzelf
+                ? "bg-merk-50 text-merk-900"
+                : "text-slate-500 hover:text-merk-900 hover:bg-slate-100"
+            }`}
+          >
+            {spreekVanzelf ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span>{spreekVanzelf ? "Leest vanzelf voor" : "Vanzelf voorlezen"}</span>
+          </button>
+        )}
         <button
           onClick={draaiRichting}
-          aria-pressed={andersom}
+          aria-pressed={gedraaid}
           title="Wie een woord in twee richtingen kent, kent het echt."
           className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-            andersom
+            gedraaid
               ? "bg-merk-50 text-merk-900"
               : "text-slate-500 hover:text-merk-900 hover:bg-slate-100"
           }`}
         >
           <ArrowLeftRight className="w-3.5 h-3.5" />
-          <span>{andersom ? "Terug naar de gewone richting" : "Andersom oefenen"}</span>
+          <span>{gedraaid ? "Terug naar de gewone richting" : "Andersom oefenen"}</span>
         </button>
       </div>
 
