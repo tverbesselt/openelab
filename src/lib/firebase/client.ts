@@ -69,6 +69,32 @@ export function getDb(): Firestore {
   return cachedDb;
 }
 
+let losseDb: Promise<import("firebase/firestore/lite").Firestore> | null = null;
+
+/**
+ * Lees één document met een gewone aanvraag (Firestore Lite), niet over de live verbinding.
+ * Zo merkt een gsm dat het live volgen stilviel (lib/opslag/waakhond.ts). Lite wordt pas
+ * geladen als het nodig is.
+ */
+export async function leesLos<T>(pad: string): Promise<T | null> {
+  if (!firebaseConfigured) throw new Error("Firebase is niet geconfigureerd.");
+  losseDb ??= import("firebase/firestore/lite").then(({ getFirestore, connectFirestoreEmulator }) => {
+    const app: FirebaseApp = getApps().length ? getApp() : initializeApp(config);
+    const databank = process.env.NEXT_PUBLIC_FIRESTORE_DATABASE;
+    const db = databank ? getFirestore(app, databank) : getFirestore(app);
+    const emulator = process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR;
+    if (emulator) {
+      const [host, poort] = emulator.split(":");
+      connectFirestoreEmulator(db, host, Number(poort) || 8080);
+    }
+    return db;
+  });
+  const db = await losseDb;
+  const { doc, getDoc } = await import("firebase/firestore/lite");
+  const snap = await getDoc(doc(db, pad));
+  return snap.exists() ? (snap.data() as T) : null;
+}
+
 /**
  * Waar foto's en audiofragmenten bij quizvragen staan (regels in storage.rules).
  * Zonder bucket blijft uploaden uit en werkt de app met data-URL's (zoals in demomodus).

@@ -4,7 +4,9 @@ import {
   collection,
   deleteDoc,
   deleteField,
+  disableNetwork,
   doc,
+  enableNetwork,
   getDoc,
   getDocs,
   onSnapshot,
@@ -19,6 +21,7 @@ import {
   type Query,
 } from "firebase/firestore";
 import { zonderVerval, type Databank, type Document, type Schrijfactie, type Waar } from "./databank";
+import { browserOmgeving, startWaakhond } from "./waakhond";
 
 /*
  * De databank op Firestore. Dit bestand kent geen verzamelingen en geen oefeningen: het
@@ -52,11 +55,32 @@ function wijziging(actie: Extract<Schrijfactie, { soort: "wijzig" }>): Record<st
   return velden;
 }
 
+/** Losse lezing van één document, buiten de live verbinding om (zie waakhond.ts). */
+export type LosLezen = <T>(pad: string) => Promise<T | null>;
+
+let herverbinden: Promise<void> | null = null;
+
+/**
+ * De live verbinding van Firestore dicht- en weer opendoen: wie volgt, krijgt daarna weer
+ * wijzigingen. Wat nog weggeschreven moest worden, gaat mee zodra ze terug open is. Volgen
+ * er twee documenten tegelijk, dan gebeurt het één keer.
+ */
+function herverbind(db: Firestore): void {
+  herverbinden ??= disableNetwork(db)
+    .then(() => enableNetwork(db))
+    .catch(() => enableNetwork(db))
+    .catch(() => {})
+    .finally(() => {
+      herverbinden = null;
+    });
+}
+
 /**
  * `haalDb` geeft de Firestore-instantie pas als ze nodig is: bij het laden van de app is
- * Firebase nog niet opgestart, en de tests geven hun eigen instantie mee.
+ * Firebase nog niet opgestart, en de tests geven hun eigen instantie mee. Met `losLezen`
+ * kan een waakhond het live volgen bewaken; zonder volgt alles gewoon live.
  */
-export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
+export function maakFirestoreDatabank(haalDb: () => Firestore, losLezen?: LosLezen): Databank {
   const ref = (pad: string): DocumentReference => doc(haalDb(), pad);
   const vraag = (verzameling: string, waar: Waar[] = []): Query => {
     const basis = collection(haalDb(), verzameling);
@@ -98,12 +122,41 @@ export function maakFirestoreDatabank(haalDb: () => Firestore): Databank {
       await batch.commit();
     },
 
-    volg<T>(pad: string, bij: (document: T | null) => void) {
-      return onSnapshot(
-        ref(pad),
-        (snap) => bij(snap.exists() ? zonderVerval(snap.data() as T) : null),
-        () => bij(null)
+    volg<T>(pad: string, bij: (document: T | null) => void, opties?: { bewaak?: boolean }) {
+      if (!opties?.bewaak || !losLezen) {
+        return onSnapshot(
+          ref(pad),
+          (snap) => bij(snap.exists() ? zonderVerval(snap.data() as T) : null),
+          () => bij(null)
+        );
+      }
+
+      // Live volgen, met een waakhond die nagaat of de verbinding niet stilviel.
+      const hond = startWaakhond<T>(
+        {
+          haal: async () => {
+            const vers = await losLezen<T>(pad);
+            return vers === null ? null : zonderVerval(vers);
+          },
+          herverbind: () => herverbind(haalDb()),
+          geef: bij,
+        },
+        browserOmgeving()
       );
+      const stop = onSnapshot(
+        ref(pad),
+        (snap) => {
+          const document = snap.exists() ? zonderVerval(snap.data() as T) : null;
+          if (hond.gezien(document)) bij(document);
+        },
+        () => {
+          if (hond.gezien(null)) bij(null);
+        }
+      );
+      return () => {
+        hond.stop();
+        stop();
+      };
     },
 
     volgLijst<T>(verzameling: string, waar: Waar[], bij: (documenten: T[]) => void, bijFout?: () => void) {

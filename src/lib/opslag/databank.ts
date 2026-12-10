@@ -70,8 +70,12 @@ export interface Databank {
   lijst<T>(verzameling: string, waar?: Waar[]): Promise<Document<T>[]>;
   /** Voert de acties samen uit: allemaal, of geen enkele. */
   schrijf(...acties: Schrijfactie[]): Promise<void>;
-  /** Volg één document; null zodra het niet (meer) bestaat of niet gelezen mag worden. */
-  volg<T>(pad: string, bij: (document: T | null) => void): () => void;
+  /**
+   * Volg één document; null zodra het niet (meer) bestaat of niet gelezen mag worden.
+   * Met `bewaak` kijkt een waakhond geregeld of het volgen niet stilviel (waakhond.ts):
+   * voor wat een cursist op zijn gsm live moet zien.
+   */
+  volg<T>(pad: string, bij: (document: T | null) => void, opties?: { bewaak?: boolean }): () => void;
   /** Volg een verzameling. `bijFout` meldt dat volgen niet (meer) lukt. */
   volgLijst<T>(
     verzameling: string,

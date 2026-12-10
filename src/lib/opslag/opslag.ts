@@ -424,7 +424,8 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     },
 
     volgSessie(code, bij) {
-      return db.volg<LiveSessie>(`${SESSIES}/${code}`, bij);
+      // Op een gsm valt live volgen soms stil; de waakhond merkt dat (waakhond.ts).
+      return db.volg<LiveSessie>(`${SESSIES}/${code}`, bij, { bewaak: true });
     },
 
     async eigenSessies(hostId) {
@@ -471,7 +472,7 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     },
 
     volgSpeler(code, apparaat, bij) {
-      return db.volg<WedstrijdSpeler>(`${SESSIES}/${code}/spelers/${apparaat}`, bij);
+      return db.volg<WedstrijdSpeler>(`${SESSIES}/${code}/spelers/${apparaat}`, bij, { bewaak: true });
     },
 
     volgSpelers(code, bij) {

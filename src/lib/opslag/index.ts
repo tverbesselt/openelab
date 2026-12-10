@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { firebaseConfigured, getDb } from "@/lib/firebase/client";
+import { firebaseConfigured, getDb, leesLos } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Herhaling, Lesmap, OefeningKort, Vakgroep } from "@/lib/types";
 import { kortVan } from "@/lib/oefeningKort";
@@ -23,7 +23,7 @@ export { generateShortCode, nieuwePincode } from "@/lib/codes";
  */
 const kaleOpslag: Opslag = maakOpslag(
   firebaseConfigured
-    ? maakFirestoreDatabank(getDb)
+    ? maakFirestoreDatabank(getDb, leesLos)
     : maakLokaleDatabank(
         () => (typeof window === "undefined" ? null : { opslagplaats: window.localStorage, bus: window }),
         () => import("@/lib/mockData").then((m) => m.voorbeeldmateriaal())
