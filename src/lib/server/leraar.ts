@@ -66,8 +66,11 @@ function gewoon(w: Record<string, unknown> | undefined): unknown {
  */
 async function leesAlsGebruiker(pad: string, idToken: string): Promise<Record<string, unknown> | null> {
   if (!PROJECT) return null;
+  // Ook hier volgt de server de emulator als die draait; in productie is dit nooit gezet.
+  const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+  const basis = emulator ? `http://${emulator}` : "https://firestore.googleapis.com";
   const antwoord = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/${DATABANK}/documents/${pad}`,
+    `${basis}/v1/projects/${PROJECT}/databases/${DATABANK}/documents/${pad}`,
     { headers: { Authorization: `Bearer ${idToken}` }, cache: "no-store" }
   );
   if (!antwoord.ok) return null;
