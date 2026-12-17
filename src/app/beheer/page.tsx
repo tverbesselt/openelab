@@ -22,7 +22,7 @@ import { MAX_LOGO, normaliseer, type Instellingen } from "@/lib/instellingen/typ
 import { FUNCTIEGROEPEN, HANGT_AF_VAN, isExtraFunctie, type FunctieId } from "@/lib/instellingen/functies";
 import { KLEURSCHEMAS, contrast, isHex, maakPalet, type Tint } from "@/lib/instellingen/kleur";
 import { WERKVORMEN } from "@/lib/labels";
-import { Beheerders, Gebruik } from "@/components/beheer/Beheerders";
+import { Beheerders, Gebruik, Testers } from "@/components/beheer/Beheerders";
 
 /*
  * Beheer: alles wat deze installatie van Open E-lab eigen maakt.
@@ -172,6 +172,7 @@ export default function BeheerPagina() {
       <Tips concept={concept} wijzig={wijzig} />
       {firebaseConfigured && <Spraak />}
       {firebaseConfigured && <ToegangBlok concept={concept} wijzig={wijzig} />}
+      <Testers />
       <Beheerders />
       <Gebruik />
 
@@ -484,6 +485,8 @@ async function verkleinLogo(bestand: File): Promise<string> {
 function Werkvormen({ concept, wijzig }: BlokProps) {
   const zet = (id: FunctieId, aan: boolean) =>
     wijzig({ uit: aan ? concept.uit.filter((f) => f !== id) : [...concept.uit, id] });
+  const zetTest = (id: FunctieId, open: boolean) =>
+    wijzig({ test: open ? [...concept.test, id] : concept.test.filter((f) => f !== id) });
   const zetGroep = (ids: FunctieId[], aan: boolean) =>
     wijzig({
       uit: aan
@@ -495,7 +498,7 @@ function Werkvormen({ concept, wijzig }: BlokProps) {
     <Blok
       icon={LayoutGrid}
       titel="Werkvormen en functies"
-      uitleg="Zet uit wat je school niet aanbiedt. Het verdwijnt uit de menu's; bestaand materiaal blijft bewaard en is terug zodra je het weer aanzet."
+      uitleg="Zet uit wat je school niet aanbiedt. Het verdwijnt uit de menu's; bestaand materiaal blijft bewaard en is terug zodra je het weer aanzet. Wat uit staat, kan je open zetten voor testers: zij werken er al mee, en hun cursisten openen wat zij ermee maken."
     >
       <div className="space-y-6">
         {FUNCTIEGROEPEN.map((groep) => {
@@ -526,6 +529,17 @@ function Werkvormen({ concept, wijzig }: BlokProps) {
                           {functieLabel(id)}
                         </p>
                         <p className="text-xs text-slate-500">{functieUitleg(id)}</p>
+                        {!aan && (
+                          <label className="mt-1.5 inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={concept.test.includes(id)}
+                              onChange={(e) => zetTest(id, e.target.checked)}
+                              className="w-4 h-4 rounded border-veldrand accent-merk-800"
+                            />
+                            Open voor testers
+                          </label>
+                        )}
                         {geblokkeerd && aan && (
                           <p className="text-xs text-amber-800 mt-1">
                             Werkt pas als ook {functieLabel(nodig)} aan staat.

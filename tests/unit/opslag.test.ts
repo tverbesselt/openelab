@@ -218,6 +218,16 @@ describe("materiaal", () => {
     expect(await opslag.beheerders()).toEqual([]);
   });
 
+  it("houdt de lijst van testers bij, los van de beheerders", async () => {
+    await opslag.voegTesterToe(" Jan.Janssens@school.be ", "sofie@school.be");
+    expect(await opslag.testers()).toMatchObject([
+      { adres: "jan.janssens@school.be", toegevoegdDoor: "sofie@school.be" },
+    ]);
+    expect(await opslag.beheerders()).toEqual([]);
+    await opslag.verwijderTester("JAN.JANSSENS@school.be");
+    expect(await opslag.testers()).toEqual([]);
+  });
+
   it("toont wat gedeeld is en wat van de kijker zelf is, niet het privémateriaal van een collega", async () => {
     await opslag.maakOefeningen([
       oefening("gedeeld", { createdAt: "2026-11-01" }),

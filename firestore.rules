@@ -330,6 +330,24 @@ service cloud.firestore {
       allow delete: if isBeheerder() && adres != email();
     }
 
+    /* ── Testers: je eigen vermelding lezen; een beheerder beheert de lijst ── */
+
+    // Een tester ziet in de app ook de werkvormen en functies die uit staan maar open zijn
+    // voor testers (instellingen/app, veld `test`). Dat bepaalt alleen wat de app toont: de
+    // lijst geeft geen extra rechten in deze regels.
+    match /testers/{adres} {
+      allow get: if isLeraar() && (adres == email() || isBeheerder());
+      allow list: if isBeheerder();
+      allow create: if isBeheerder()
+        && adres == adres.lower()
+        && adres.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$')
+        && request.resource.data.keys().hasOnly(['toegevoegdDoor', 'op'])
+        && tekst(request.resource.data.toegevoegdDoor, 100)
+        && tekst(request.resource.data.op, 40);
+      allow update: if false;
+      allow delete: if isBeheerder();
+    }
+
     /* ── Vakgroepen: collega's die onder elkaar delen ────────────────────── */
 
     // Elke leraar maakt een vakgroep en voegt collega's toe met hun aanmeldadres. De maker
@@ -403,7 +421,7 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if id == 'app' && isBeheerder()
         && request.resource.data.keys().hasOnly(
-             ['naam', 'organisatie', 'logo', 'kleur', 'uit', 'tips', 'toegang'])
+             ['naam', 'organisatie', 'logo', 'kleur', 'uit', 'test', 'tips', 'toegang'])
         && tekst(request.resource.data.naam, 40)
         && tekst(request.resource.data.organisatie, 80)
         && (request.resource.data.logo == null
@@ -412,6 +430,9 @@ service cloud.firestore {
         && tekst(request.resource.data.kleur, 7)
         && request.resource.data.uit is list
         && request.resource.data.uit.size() <= 60
+        // Wat uit staat maar open is voor testers. Ontbreekt in documenten van vroeger.
+        && (!('test' in request.resource.data)
+            || (request.resource.data.test is list && request.resource.data.test.size() <= 60))
         && request.resource.data.tips is map
         && request.resource.data.tips.keys().hasOnly(['cursisten', 'leraren'])
         && request.resource.data.tips.cursisten is bool

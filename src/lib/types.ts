@@ -650,6 +650,12 @@ export interface Beheerder {
 }
 
 /**
+ * Een leraar die mee test: ziet ook wat een beheerder uitzette maar voor testers open liet.
+ * Het e-mailadres is de sleutel.
+ */
+export type Tester = Beheerder;
+
+/**
  * Een vakgroep: collega's die materiaal met elkaar delen zonder dat heel de school het
  * ziet. Elke leraar maakt er een aan en voegt collega's toe met hun aanmeldadres.
  */

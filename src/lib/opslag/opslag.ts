@@ -36,6 +36,7 @@ import type { Opslag, CodeDoel } from "./types";
  *   oefeningen/{id}/versies/vorige  de oefening van vóór de laatste aanpassing
  *   mappen/{id}                     lesmappen, persoonlijk of van de organisatie
  *   beheerders/{e-mail}             wie mee beheert (Beheer > Beheerders)
+ *   testers/{e-mail}                wie ziet wat uit staat maar open is voor testers (Beheer > Testers)
  *   vakgroepen/{id}                 collega's die onder elkaar materiaal delen
  *   leraren/{uid}/bewaard/{naam}    de eigen klaslijst en het eigen digibord van een leraar
  *   codes/{CODE}                    code van zes tekens -> oefening of map
@@ -59,6 +60,7 @@ const CODES = "codes";
 const SESSIES = "sessies";
 const HERHALINGEN = "herhalingen";
 const BEHEERDERS = "beheerders";
+const TESTERS = "testers";
 const VAKGROEPEN = "vakgroepen";
 const LERAREN = "leraren";
 
@@ -111,6 +113,20 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
     (await db.lijst<Vakgroep>(VAKGROEPEN, [["leden", adres.trim().toLowerCase(), "bevat"]]))
       .map(({ id, data }): Vakgroep => ({ ...data, id }))
       .sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
+
+  /* Een lijst van collega's op aanmeldadres: de beheerders en de testers. */
+  const adressen = async (verzameling: string) =>
+    (await db.lijst<Omit<Beheerder, "adres">>(verzameling))
+      .map(({ id, data }): Beheerder => ({ ...data, adres: id }))
+      .sort((a, b) => a.adres.localeCompare(b.adres));
+  const voegAdresToe = (verzameling: string, adres: string, door: string) =>
+    db.schrijf({
+      soort: "maak",
+      pad: `${verzameling}/${adres.trim().toLowerCase()}`,
+      data: { toegevoegdDoor: door, op: new Date().toISOString() },
+    });
+  const verwijderAdres = (verzameling: string, adres: string) =>
+    db.schrijf({ soort: "wis", pad: `${verzameling}/${adres.trim().toLowerCase()}` });
 
   /** Wis een hele deelverzameling, in stukken die Firestore in één keer aankan. */
   const wisAlles = async (verzameling: string) => {
@@ -630,24 +646,15 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
 
     /* Beheerders */
 
-    async beheerders() {
-      const lijst = await db.lijst<Omit<Beheerder, "adres">>(BEHEERDERS);
-      return lijst
-        .map(({ id, data }): Beheerder => ({ ...data, adres: id }))
-        .sort((a, b) => a.adres.localeCompare(b.adres));
-    },
+    beheerders: () => adressen(BEHEERDERS),
+    voegBeheerderToe: (adres, door) => voegAdresToe(BEHEERDERS, adres, door),
+    verwijderBeheerder: (adres) => verwijderAdres(BEHEERDERS, adres),
 
-    async voegBeheerderToe(adres, door) {
-      await db.schrijf({
-        soort: "maak",
-        pad: `${BEHEERDERS}/${adres.trim().toLowerCase()}`,
-        data: { toegevoegdDoor: door, op: new Date().toISOString() },
-      });
-    },
+    /* Testers */
 
-    async verwijderBeheerder(adres) {
-      await db.schrijf({ soort: "wis", pad: `${BEHEERDERS}/${adres.trim().toLowerCase()}` });
-    },
+    testers: () => adressen(TESTERS),
+    voegTesterToe: (adres, door) => voegAdresToe(TESTERS, adres, door),
+    verwijderTester: (adres) => verwijderAdres(TESTERS, adres),
 
     /* Vakgroepen */
 

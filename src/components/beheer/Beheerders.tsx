@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { BarChart3, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { BarChart3, FlaskConical, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { opslag, opslagGedeeld, useMateriaal } from "@/lib/opslag";
 import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -38,19 +38,84 @@ function Kaart({
   );
 }
 
+/** Wat de lijst van beheerders en die van testers van elkaar onderscheidt. */
+interface Lijstsoort {
+  sleutel: string;
+  icon: React.ElementType;
+  titel: string;
+  uitleg: string;
+  demo: string;
+  /** "beheerder" of "tester", in de meldingen. */
+  rol: string;
+  /** Wat erbij komt na "… is nu beheerder." */
+  naToevoegen: string;
+  /** Een beheerder haalt zichzelf niet weg; een tester mag dat wel. */
+  zelfWeghalen: boolean;
+  laad: () => Promise<Beheerder[]>;
+  voegToe: (adres: string, door: string) => Promise<void>;
+  verwijder: (adres: string) => Promise<void>;
+}
+
 /**
  * Wie de app mee beheert. Een beheerder zet werkvormen aan en uit, ordent de
  * organisatiemappen en kan gedeeld materiaal van collega's aanpassen of weghalen.
  */
 export function Beheerders() {
+  return (
+    <Adreslijst
+      soort={{
+        sleutel: "beheerders:",
+        icon: ShieldCheck,
+        titel: "Beheerders",
+        uitleg:
+          "Wie deze pagina ziet, de organisatiemappen ordent en gedeeld materiaal van collega's kan aanpassen, overnemen of weghalen.",
+        demo: "Demomodus: in de demo is de leraar altijd beheerder. Deze lijst blijft alleen in deze browser bewaard.",
+        rol: "beheerder",
+        naToevoegen: "Dat geldt zodra die collega zich opnieuw aanmeldt.",
+        zelfWeghalen: false,
+        laad: () => opslag.beheerders(),
+        voegToe: (adres, door) => opslag.voegBeheerderToe(adres, door),
+        verwijder: (adres) => opslag.verwijderBeheerder(adres),
+      }}
+    />
+  );
+}
+
+/**
+ * Wie mee test. Een tester ziet ook de werkvormen en functies die uit staan maar die een
+ * beheerder hierboven open zette voor testers. Verder is een tester een gewone leraar.
+ */
+export function Testers() {
+  return (
+    <Adreslijst
+      soort={{
+        sleutel: "testers:",
+        icon: FlaskConical,
+        titel: "Testers",
+        uitleg:
+          "Collega's die een werkvorm of functie uitproberen voor ze er voor iedereen is. Zij zien ook wat hierboven uit staat met \"Open voor testers\" aangevinkt. Wil je zelf mee testen, zet dan ook je eigen adres in de lijst.",
+        demo: "Demomodus: in de demo is de leraar altijd tester. Deze lijst blijft alleen in deze browser bewaard.",
+        rol: "tester",
+        naToevoegen: "Dat geldt zodra die collega Open E-lab opnieuw opent.",
+        zelfWeghalen: true,
+        laad: () => opslag.testers(),
+        voegToe: (adres, door) => opslag.voegTesterToe(adres, door),
+        verwijder: (adres) => opslag.verwijderTester(adres),
+      }}
+    />
+  );
+}
+
+function Adreslijst({ soort }: { soort: Lijstsoort }) {
   const { gebruiker } = useAuth();
-  const { data, laden, fout, zet } = useGegevens<Beheerder[]>("beheerders:", () => opslag.beheerders());
+  const { data, laden, fout, zet } = useGegevens<Beheerder[]>(soort.sleutel, soort.laad);
   const [adres, setAdres] = useState("");
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ soort: "ok" | "fout"; tekst: string } | null>(null);
 
   const lijst = data ?? [];
   const ik = gebruiker?.email.toLowerCase() ?? "";
+  const { rol } = soort;
 
   const voegToe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,15 +125,15 @@ export function Beheerders() {
       return;
     }
     if (lijst.some((b) => b.adres === nieuw)) {
-      setMelding({ soort: "fout", tekst: `${nieuw} is al beheerder.` });
+      setMelding({ soort: "fout", tekst: `${nieuw} is al ${rol}.` });
       return;
     }
     setBezig(true);
     try {
-      await opslag.voegBeheerderToe(nieuw, ik);
+      await soort.voegToe(nieuw, ik);
       zet([...lijst, { adres: nieuw, toegevoegdDoor: ik, op: new Date().toISOString() }].sort((a, b) => a.adres.localeCompare(b.adres)));
       setAdres("");
-      setMelding({ soort: "ok", tekst: `${nieuw} is nu beheerder. Dat geldt zodra die collega zich opnieuw aanmeldt.` });
+      setMelding({ soort: "ok", tekst: `${nieuw} is nu ${rol}. ${soort.naToevoegen}` });
     } catch {
       setMelding({ soort: "fout", tekst: "Toevoegen is niet gelukt. Kijk je verbinding na en probeer opnieuw." });
     } finally {
@@ -77,12 +142,12 @@ export function Beheerders() {
   };
 
   const verwijder = async (beheerder: Beheerder) => {
-    if (!confirm(`${beheerder.adres} is dan geen beheerder meer. Doorgaan?`)) return;
+    if (!confirm(`${beheerder.adres} is dan geen ${rol} meer. Doorgaan?`)) return;
     setBezig(true);
     try {
-      await opslag.verwijderBeheerder(beheerder.adres);
+      await soort.verwijder(beheerder.adres);
       zet(lijst.filter((b) => b.adres !== beheerder.adres));
-      setMelding({ soort: "ok", tekst: `${beheerder.adres} is geen beheerder meer.` });
+      setMelding({ soort: "ok", tekst: `${beheerder.adres} is geen ${rol} meer.` });
     } catch {
       setMelding({ soort: "fout", tekst: "Weghalen is niet gelukt. Kijk je verbinding na en probeer opnieuw." });
     } finally {
@@ -91,15 +156,10 @@ export function Beheerders() {
   };
 
   return (
-    <Kaart
-      icon={ShieldCheck}
-      titel="Beheerders"
-      uitleg="Wie deze pagina ziet, de organisatiemappen ordent en gedeeld materiaal van collega's kan aanpassen, overnemen of weghalen."
-    >
+    <Kaart icon={soort.icon} titel={soort.titel} uitleg={soort.uitleg}>
       {!opslagGedeeld && (
         <p className="mb-4 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-          Demomodus: in de demo is de leraar altijd beheerder. Deze lijst blijft alleen in deze
-          browser bewaard.
+          {soort.demo}
         </p>
       )}
 
@@ -117,18 +177,22 @@ export function Beheerders() {
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-slate-800 truncate">{b.adres}</span>
                 {b.adres === ik ? (
-                  <span className="block text-xs text-slate-500">Dat ben jij. Jezelf weghalen kan niet: zo blijft er altijd een beheerder.</span>
+                  <span className="block text-xs text-slate-500">
+                    {soort.zelfWeghalen
+                      ? "Dat ben jij."
+                      : "Dat ben jij. Jezelf weghalen kan niet: zo blijft er altijd een beheerder."}
+                  </span>
                 ) : (
                   b.toegevoegdDoor && <span className="block text-xs text-slate-500">Toegevoegd door {b.toegevoegdDoor}</span>
                 )}
               </span>
-              {b.adres !== ik && (
+              {(soort.zelfWeghalen || b.adres !== ik) && (
                 <button
                   onClick={() => verwijder(b)}
                   disabled={bezig}
                   className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition-colors"
-                  title="Geen beheerder meer"
-                  aria-label={`${b.adres} weghalen als beheerder`}
+                  title={`Geen ${rol} meer`}
+                  aria-label={`${b.adres} weghalen als ${rol}`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -147,7 +211,7 @@ export function Beheerders() {
             setMelding(null);
           }}
           placeholder="voornaam.naam@school.be"
-          aria-label="E-mailadres van de nieuwe beheerder"
+          aria-label={`E-mailadres van de nieuwe ${rol}`}
           autoComplete="off"
           className="w-full px-3 py-2.5 rounded-xl border border-veldrand bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-merk"
         />
@@ -157,7 +221,7 @@ export function Beheerders() {
           className="shrink-0 px-4 py-2.5 rounded-xl bg-merk-800 hover:bg-merk-900 disabled:opacity-50 text-white font-bold text-sm transition-colors flex items-center justify-center gap-1.5"
         >
           <UserPlus className="w-4 h-4" />
-          Beheerder toevoegen
+          {rol === "tester" ? "Tester toevoegen" : "Beheerder toevoegen"}
         </button>
       </form>
 

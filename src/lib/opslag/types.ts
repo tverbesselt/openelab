@@ -1,5 +1,6 @@
 import {
   Beheerder,
+  Tester,
   BordItem,
   Exercise,
   Herhaling,
@@ -192,6 +193,12 @@ export interface Opslag {
   beheerders(): Promise<Beheerder[]>;
   voegBeheerderToe(adres: string, door: string): Promise<void>;
   verwijderBeheerder(adres: string): Promise<void>;
+
+  /* Testers: wie ziet wat uit staat maar open is voor testers; een beheerder houdt de lijst bij */
+
+  testers(): Promise<Tester[]>;
+  voegTesterToe(adres: string, door: string): Promise<void>;
+  verwijderTester(adres: string): Promise<void>;
 
   /* Vakgroepen: collega's die onder elkaar delen */
 

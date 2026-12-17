@@ -24,7 +24,7 @@ export default function OefenPage() {
   const router = useRouter();
   const id = params.id as string;
   const { gebruiker, isLeraar, isBeheerder } = useAuth();
-  const { isAan } = useInstellingen();
+  const { isAan, magMeedoen } = useInstellingen();
 
   const { data: exercise, laden, fout } = useOefening(id);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -123,7 +123,8 @@ export default function OefenPage() {
   }
 
   // Bestaand materiaal van een werkvorm die uit staat, blijft bewaard maar opent niet.
-  if (!isAan(exercise.type)) return <Uitgeschakeld />;
+  // Wat in test staat, opent voor iedereen met de link: een tester probeert het uit in zijn klas.
+  if (!magMeedoen(exercise.type)) return <Uitgeschakeld />;
   // Een werkvorm voor cursisten die ook klassikaal kan: de leraar krijgt er een knop voor.
   const start = klassikaleStart(exercise);
   const speelKlassikaal =

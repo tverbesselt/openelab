@@ -24,8 +24,9 @@ import {
   weigeringsUitleg,
   type Rol,
 } from "@/lib/auth/account";
-import { isBeheerderAccount } from "@/lib/auth/beheerder";
-import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { isBeheerderAccount, isTesterAccount } from "@/lib/auth/beheerder";
+import { TesterContext } from "@/lib/auth/tester";
+import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { vergeetAlles } from "@/lib/gegevens";
 
 const DEMO_SLEUTEL = "openelab_demo_rol";
@@ -40,6 +41,8 @@ export interface Gebruiker {
   rol: Rol;
   /** Leraar die instellingen en organisatiemappen mag beheren. */
   beheerder: boolean;
+  /** Leraar die ook ziet wat uit staat maar open is voor testers. */
+  tester: boolean;
 }
 
 interface AuthContext {
@@ -47,6 +50,7 @@ interface AuthContext {
   gebruiker: Gebruiker | null;
   isLeraar: boolean;
   isBeheerder: boolean;
+  isTester: boolean;
   foutmelding: string | null;
   /** True zolang er geen Firebase-project ingesteld is; dan is enkel de demo mogelijk. */
   demoBeschikbaar: boolean;
@@ -66,6 +70,8 @@ const DEMO_GEBRUIKERS: Record<Rol, Gebruiker> = {
     rol: "leraar",
     // In de demo toont de leraar ook wat een beheerder kan.
     beheerder: true,
+    // En wat een tester ziet: zo kan je in de demo de stand "voor testers" uitproberen.
+    tester: true,
   },
   cursist: {
     id: "cursist@voorbeeld.school",
@@ -73,6 +79,7 @@ const DEMO_GEBRUIKERS: Record<Rol, Gebruiker> = {
     naam: "Sam Peeters",
     rol: "cursist",
     beheerder: false,
+    tester: false,
   },
 };
 
@@ -133,8 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const email = u.email ?? "";
       // Eerst nagaan of dit een beheerder is: een beheerder mag altijd aanmelden, ook vóór
-      // er domeinen ingesteld zijn.
-      const beheerder = Boolean(email) && (await isBeheerderAccount(email));
+      // er domeinen ingesteld zijn. En meteen ook of hij tester is: anders ziet die eerst
+      // "niet beschikbaar".
+      const [beheerder, tester] = email
+        ? await Promise.all([isBeheerderAccount(email), isTesterAccount(email)])
+        : [false, false];
       const rol = bepaalRol(email, toegangRef.current, beheerder);
       if (rol === null) {
         // Verkeerd account: uitleggen wat wél werkt en meteen afmelden, anders blijft de
@@ -153,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         naam: u.displayName || naamVanEmail(email),
         rol,
         beheerder: rol === "leraar" && beheerder,
+        tester,
       });
       setStatus("aangemeld");
     });
@@ -193,6 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseAfmelden().catch(() => {});
   }, []);
 
+  const isTester = gebruiker?.rol === "leraar" && gebruiker.tester;
+
   return (
     <Ctx.Provider
       value={{
@@ -200,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         gebruiker,
         isLeraar: gebruiker?.rol === "leraar",
         isBeheerder: gebruiker?.rol === "leraar" && gebruiker.beheerder,
+        isTester,
         foutmelding,
         demoBeschikbaar: !firebaseConfigured,
         demo,
@@ -208,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         afmelden,
       }}
     >
-      {children}
+      <TesterContext.Provider value={isTester}>{children}</TesterContext.Provider>
     </Ctx.Provider>
   );
 }

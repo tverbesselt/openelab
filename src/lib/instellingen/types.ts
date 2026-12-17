@@ -1,4 +1,4 @@
-import { ALLE_FUNCTIES, type FunctieId } from "./functies";
+import { ALLE_FUNCTIES, HANGT_AF_VAN, type FunctieId } from "./functies";
 import { STANDAARD_KLEUR, isHex } from "./kleur";
 
 /**
@@ -20,6 +20,11 @@ export interface Instellingen {
    * een werkvorm die er in een nieuwe versie bijkomt, meteen aan.
    */
   uit: FunctieId[];
+  /**
+   * Functies die uit staan, maar die testers wel zien (Beheer > Testers). Altijd een deel van
+   * `uit`: wie geen tester is, en een oudere versie van de app, ziet ze dus gewoon als uit.
+   */
+  test: FunctieId[];
   tips: {
     /** Studeertips voor cursisten: op de startpagina, bij het oefenen, "Slim oefenen". */
     cursisten: boolean;
@@ -49,6 +54,7 @@ export const STANDAARD_INSTELLINGEN: Instellingen = {
   logo: null,
   kleur: STANDAARD_KLEUR,
   uit: [],
+  test: [],
   tips: { cursisten: true, leraren: true },
   toegang: { leraarDomeinen: [], cursistDomeinen: [], cursistPatroon: "" },
 };
@@ -58,6 +64,20 @@ export const MAX_LOGO = 200_000;
 
 function lijst(x: unknown): string[] {
   return Array.isArray(x) ? x.filter((d): d is string => typeof d === "string") : [];
+}
+
+function functies(x: unknown): FunctieId[] {
+  return lijst(x).filter((f): f is FunctieId => (ALLE_FUNCTIES as unknown[]).includes(f));
+}
+
+/**
+ * Staat deze functie aan in deze instellingen? Voor een tester telt ook wat uit staat maar
+ * open is voor testers.
+ */
+export function functieAan(functie: FunctieId, i: Instellingen, tester = false): boolean {
+  if (i.uit.includes(functie) && !(tester && i.test.includes(functie))) return false;
+  const nodig = HANGT_AF_VAN[functie];
+  return nodig ? functieAan(nodig, i, tester) : true;
 }
 
 /**
@@ -73,13 +93,16 @@ export function normaliseer(ruw: unknown): Instellingen {
     typeof r.logo === "string" && r.logo.startsWith("data:image/") && r.logo.length <= MAX_LOGO
       ? r.logo
       : null;
+  const uit = functies(r.uit);
 
   return {
     naam: typeof r.naam === "string" && r.naam.trim() ? r.naam.trim().slice(0, 40) : s.naam,
     organisatie: typeof r.organisatie === "string" ? r.organisatie.trim().slice(0, 80) : s.organisatie,
     logo,
     kleur: isHex(r.kleur) ? r.kleur.toLowerCase() : s.kleur,
-    uit: lijst(r.uit).filter((f): f is FunctieId => (ALLE_FUNCTIES as unknown[]).includes(f)),
+    uit,
+    // Wat weer aan staat, hoeft niet meer getest te worden.
+    test: functies(r.test).filter((f) => uit.includes(f)),
     tips: {
       cursisten: typeof tips.cursisten === "boolean" ? tips.cursisten : s.tips.cursisten,
       leraren: typeof tips.leraren === "boolean" ? tips.leraren : s.tips.leraren,

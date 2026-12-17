@@ -97,6 +97,42 @@ describe("instellingen", () => {
     );
     await assertFails(deleteDoc(doc(db(omgeving, "beheerder"), "instellingen", "app")));
   });
+
+  it("wat open is voor testers, is een lijst en mag ontbreken", async () => {
+    const app = doc(db(omgeving, "beheerder"), "instellingen", "app");
+    await assertSucceeds(setDoc(app, { ...INSTELLINGEN, test: ["escaperoom"] }));
+    await assertSucceeds(setDoc(app, { ...INSTELLINGEN, test: [] }));
+    await assertFails(setDoc(app, { ...INSTELLINGEN, test: "escaperoom" }));
+  });
+});
+
+describe("testers", () => {
+  const nieuw = { toegevoegdDoor: EMAIL.beheerder.toLowerCase(), op: "2026-12-02T09:00:00.000Z" };
+
+  it("een beheerder houdt de lijst bij en mag er zelf in staan", async () => {
+    const beheerder = db(omgeving, "beheerder");
+    await assertSucceeds(setDoc(doc(beheerder, "testers", EMAIL.leraar), nieuw));
+    await assertSucceeds(setDoc(doc(beheerder, "testers", EMAIL.beheerder.toLowerCase()), nieuw));
+    await assertSucceeds(getDocs(collection(beheerder, "testers")));
+    await assertSucceeds(deleteDoc(doc(beheerder, "testers", EMAIL.beheerder.toLowerCase())));
+    await assertFails(setDoc(doc(beheerder, "testers", "geen-adres"), nieuw));
+    await assertFails(setDoc(doc(beheerder, "testers", "Sofie.Peeters@voorbeeld.school"), nieuw));
+    await assertFails(setDoc(doc(beheerder, "testers", "jjanssens@voorbeeld.school"), { ...nieuw, rol: "x" }));
+    await assertFails(updateDoc(doc(beheerder, "testers", EMAIL.leraar), { op: "later" }));
+  });
+
+  it("een leraar leest alleen zijn eigen vermelding en maakt zichzelf geen tester", async () => {
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "testers", EMAIL.leraar), nieuw));
+    const leraar = db(omgeving, "leraar");
+    await assertSucceeds(getDoc(doc(leraar, "testers", EMAIL.leraar)));
+    await assertFails(getDoc(doc(leraar, "testers", "jjanssens@voorbeeld.school")));
+    await assertFails(getDocs(collection(leraar, "testers")));
+    await assertFails(setDoc(doc(leraar, "testers", "jjanssens@voorbeeld.school"), nieuw));
+    await assertFails(deleteDoc(doc(leraar, "testers", EMAIL.leraar)));
+    // Wie tester is, krijgt geen rechten van een beheerder.
+    await assertFails(setDoc(doc(leraar, "instellingen", "app"), INSTELLINGEN));
+    await assertFails(getDoc(doc(db(omgeving, "anoniem"), "testers", EMAIL.leraar)));
+  });
 });
 
 describe("geheimen", () => {

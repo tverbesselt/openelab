@@ -3,8 +3,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseConfigured, getDb } from "@/lib/firebase/client";
-import { normaliseer, STANDAARD_INSTELLINGEN, type Instellingen } from "./types";
-import { HANGT_AF_VAN, type FunctieId } from "./functies";
+import { TesterContext } from "@/lib/auth/tester";
+import { functieAan, normaliseer, STANDAARD_INSTELLINGEN, type Instellingen } from "./types";
+import type { FunctieId } from "./functies";
 import { maakPalet, paletVariabelen, pasPaletToe } from "./kleur";
 import { THEMA_SLEUTEL } from "./themaScript";
 
@@ -49,23 +50,22 @@ export async function bewaarInstellingen(i: Instellingen): Promise<void> {
   naarCache(schoon);
 }
 
-/** Staat deze functie aan in deze instellingen? */
-export function functieAan(functie: FunctieId, i: Instellingen): boolean {
-  if (i.uit.includes(functie)) return false;
-  const nodig = HANGT_AF_VAN[functie];
-  return nodig ? functieAan(nodig, i) : true;
-}
-
 interface InstellingenContext {
   instellingen: Instellingen;
   /** True zodra de verse instellingen geladen zijn (of het laden mislukte). */
   geladen: boolean;
+  /** Ziet deze gebruiker de functie? Een tester ziet ook wat in test staat. */
   isAan: (functie: FunctieId) => boolean;
+  /**
+   * Mag iemand materiaal van deze werkvorm openen? Ook wie geen tester is, als de werkvorm
+   * in test staat: zo probeert een tester ze uit met zijn cursisten.
+   */
+  magMeedoen: (functie: FunctieId) => boolean;
   /** Na bewaren in het beheer: meteen overal toepassen. */
   vervang: (nieuw: Instellingen) => void;
 }
 
-const Ctx = createContext<InstellingenContext | null>(null);
+const Ctx = createContext<Omit<InstellingenContext, "isAan" | "magMeedoen"> | null>(null);
 
 function pasHuisstijlToe(i: Instellingen) {
   const palet = maakPalet(i.kleur);
@@ -117,21 +117,21 @@ export function InstellingenProvider({ children }: { children: React.ReactNode }
 
   const vervang = useCallback((nieuw: Instellingen) => pasToe(normaliseer(nieuw)), [pasToe]);
 
-  const waarde = useMemo<InstellingenContext>(
-    () => ({
-      instellingen,
-      geladen,
-      isAan: (f: FunctieId) => functieAan(f, instellingen),
-      vervang,
-    }),
-    [instellingen, geladen, vervang]
-  );
+  const waarde = useMemo(() => ({ instellingen, geladen, vervang }), [instellingen, geladen, vervang]);
 
   return <Ctx.Provider value={waarde}>{children}</Ctx.Provider>;
 }
 
 export function useInstellingen(): InstellingenContext {
   const v = useContext(Ctx);
+  const isTester = useContext(TesterContext);
   if (!v) throw new Error("useInstellingen moet binnen <InstellingenProvider> gebruikt worden.");
-  return v;
+  return useMemo(
+    () => ({
+      ...v,
+      isAan: (f: FunctieId) => functieAan(f, v.instellingen, isTester),
+      magMeedoen: (f: FunctieId) => functieAan(f, v.instellingen, true),
+    }),
+    [v, isTester]
+  );
 }
