@@ -73,7 +73,7 @@ describe("leesLancering", () => {
   it("leest een Deep Linking-aanvraag", () => {
     const l = leesLancering(
       token({
-        email: "speeters@voorbeeld.school",
+        email: "leraar@voorbeeld.school",
         [CLAIM.berichtsoort]: "LtiDeepLinkingRequest",
         [CLAIM.deepLinking]: {
           deep_link_return_url: "https://moodle.example/mod/lti/contentitem_return.php",
