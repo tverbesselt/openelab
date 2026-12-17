@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FlashcardItem, DidacticConfig } from "@/lib/types";
 import { spraakBeschikbaar, spreekUit, zwijg, STANDAARD_TAAL } from "@/lib/spraak";
 import type { Zelfoordeel } from "@/lib/herhalen";
-import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { andereJuiste } from "@/lib/betekenissen";
 import {
   RotateCw,
   Volume2,
@@ -16,6 +16,8 @@ import {
   ArrowRight,
   ArrowLeftRight,
 } from "lucide-react";
+import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { Bronvermelding } from "@/werkvormen/gedeeld/VraagMedia";
 
 interface FlashcardPlayerProps {
   cards: FlashcardItem[];
@@ -99,10 +101,28 @@ export function FlashcardPlayer({
   const toontAchterkant = isFlipped !== andersom;
 
   /*
+    Twee kaarten met dezelfde vraag: "aangezien" staat bij puisque, maar ook bij vu que en
+    comme. Wie aan een van die andere dacht, zat niet fout. De antwoordkant toont ze erbij,
+    zodat de cursist eerlijk kan oordelen.
+  */
+  const ookJuist = useMemo(() => {
+    if (!currentCard) return [];
+    const vraag = (k: FlashcardItem) => (andersom ? k.back : k.front);
+    const antwoord = (k: FlashcardItem) => (andersom ? k.front : k.back);
+    // Een kaart met alleen een foto heeft geen tekst om hier te tonen.
+    return andereJuiste(currentCard, cards, vraag, antwoord).map(antwoord).filter(Boolean).slice(0, 4);
+  }, [currentCard, cards, andersom]);
+
+  /*
     Elke kant klinkt zodra ze verschijnt. Een browser laat pas geluid toe na een eerste klik
     op de pagina: de allereerste kaart kan dus stil blijven tot de cursist iets aanraakt.
   */
   const zichtbareTekst = currentCard ? (toontAchterkant ? currentCard.back : currentCard.front) : "";
+  /*
+    De foto hoort bij de betekenis en staat dus op de achterkant, met of zonder tekst erbij.
+    Alleen een herhaalkaart uit een quizvraag heeft er een op de voorkant.
+  */
+  const zichtbaarBeeld = toontAchterkant ? currentCard?.beeld : currentCard?.beeldVoor;
   useEffect(() => {
     if (!spreekVanzelf || isCompleted || !zichtbareTekst) return;
     spreekUit(zichtbareTekst, toontAchterkant ? betekenisTaal : taal);
@@ -280,20 +300,17 @@ export function FlashcardPlayer({
             setIsFlipped(!isFlipped);
           }
         }}
-        className="w-full h-80 rounded-2xl bg-white border border-slate-200 hover:border-merk cursor-pointer transition-colors relative flex flex-col justify-between p-6 text-center select-none"
+        className="w-full min-h-80 rounded-2xl bg-white border border-slate-200 hover:border-merk cursor-pointer transition-colors relative flex flex-col justify-between p-6 text-center select-none"
       >
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-slate-500">
             {isFlipped ? "Antwoord" : "Vraag"}
           </span>
-          {spraakBeschikbaar() && (
+          {spraakBeschikbaar() && zichtbareTekst && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                speel(
-                  toontAchterkant ? currentCard.back : currentCard.front,
-                  toontAchterkant
-                );
+                speel(zichtbareTekst, toontAchterkant);
               }}
               className="p-2 rounded-lg text-merk hover:bg-merk-50 transition-colors"
               title="Luister naar de uitspraak"
@@ -303,10 +320,37 @@ export function FlashcardPlayer({
           )}
         </div>
 
-        <div className="flex-1 flex flex-col items-center justify-center px-4">
-          <p className="text-3xl font-extrabold text-merk-900 tracking-tight">
-            {toontAchterkant ? currentCard.back : currentCard.front}
-          </p>
+        <div className="flex-1 flex flex-col items-center justify-center px-4 py-3">
+          {zichtbaarBeeld && (
+            <figure className={zichtbareTekst ? "mb-3" : ""}>
+              <img
+                src={zichtbaarBeeld.url}
+                alt={zichtbaarBeeld.alt || (zichtbareTekst ? "" : "Foto bij dit begrip")}
+                className="block mx-auto max-h-44 w-auto max-w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
+              />
+              {zichtbaarBeeld.bron && (
+                // Een klik op de bron mag de kaart niet omdraaien.
+                <figcaption
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  className="mt-1 text-[10px] text-slate-500"
+                >
+                  <Bronvermelding bron={zichtbaarBeeld.bron} />
+                </figcaption>
+              )}
+            </figure>
+          )}
+          {zichtbareTekst && (
+            <p className="text-3xl font-extrabold text-merk-900 tracking-tight">
+              {zichtbareTekst}
+            </p>
+          )}
+          {isFlipped && ookJuist.length > 0 && (
+            <p className="text-sm text-slate-700 mt-3">
+              Ook juist in deze lijst:{" "}
+              <strong lang={taalVan(toontAchterkant)}>{ookJuist.join(" · ")}</strong>
+            </p>
+          )}
           {isFlipped && currentCard.exampleSentence && (
             <p className="text-sm text-slate-600 bg-slate-50 px-3 py-2 rounded-xl mt-4">
               {currentCard.exampleSentence}

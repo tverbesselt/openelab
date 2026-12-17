@@ -2,6 +2,7 @@ import {
   DidacticConfig,
   Exercise,
   FlashcardItem,
+  QuizMedia,
   QuizQuestion,
   MatchingPair,
   Zichtbaarheid,
@@ -29,9 +30,17 @@ export interface MateriaalOpties {
   kaart?: Pick<DidacticConfig, "betekenisEerst" | "spreekVanzelf">;
 }
 
+/** Het juiste antwoord tussen hoogstens drie afleiders, door elkaar. Zonder lege of dubbele keuzes. */
+function metAfleiders(juist: string, andere: string[]): { options: string[]; correctIndex: number } {
+  const uniek = [...new Set(andere.filter((a) => a.trim() && a !== juist))];
+  const afleiders = uniek.sort(() => 0.5 - Math.random()).slice(0, 3);
+  const options = [juist, ...afleiders].sort(() => 0.5 - Math.random());
+  return { options, correctIndex: options.indexOf(juist) };
+}
+
 export function generateExercisesFromWordList(
   title: string,
-  wordItems: { word: string; translation: string; example?: string }[],
+  wordItems: { word: string; translation: string; example?: string; beeld?: QuizMedia }[],
   opties: MateriaalOpties
 ): { flashcardExercise: Exercise; matchingExercise: Exercise; quizExercise: Exercise } {
   const { creatorName, creatorId, zichtbaarheid = "prive", groepId, spraakTaal, betekenisTaal } =
@@ -48,31 +57,60 @@ export function generateExercisesFromWordList(
     front: item.word,
     back: item.translation,
     exampleSentence: item.example,
+    ...(item.beeld && { beeld: item.beeld }),
   }));
 
   const matchingPairs: MatchingPair[] = wordItems.map((item, index) => ({
     id: `mp-${index}`,
     left: item.word,
     right: item.translation,
+    ...(item.beeld && { beeld: item.beeld }),
   }));
 
-  const questions: QuizQuestion[] = wordItems.map((item, index) => {
-    // Genereer 3 afleiders uit de overige vertalingen
-    const otherTranslations = wordItems
-      .filter((_, idx) => idx !== index)
-      .map((i) => i.translation);
-    const shuffledDistractors = otherTranslations.sort(() => 0.5 - Math.random()).slice(0, 3);
-    const options = [item.translation, ...shuffledDistractors].sort(() => 0.5 - Math.random());
-    const correctIndex = options.indexOf(item.translation);
+  const questions: QuizQuestion[] = wordItems.flatMap((item, index): QuizQuestion[] => {
+    const anderen = wordItems.filter((_, idx) => idx !== index);
 
-    return {
-      id: `qz-${index}`,
-      question: `Wat is de betekenis of vertaling van: "${item.word}"?`,
-      options,
-      correctAnswers: [correctIndex],
-      type: "multiple_choice",
-      explanation: `"${item.word}" betekent "${item.translation}".`,
-    };
+    /*
+      Met een foto draait de vraag om: de cursist ziet de foto en kiest het woord. De foto
+      bij de betekenis zetten zou het antwoord verklappen, en een begrip met alleen een foto
+      heeft geen betekenis om uit te kiezen.
+    */
+    if (item.beeld) {
+      const { options, correctIndex } = metAfleiders(item.word, anderen.map((i) => i.word));
+      return [
+        {
+          id: `qz-${index}`,
+          question: "Welk woord hoort bij deze foto?",
+          media: {
+            ...item.beeld,
+            // De beschrijving mag het woord zelf niet verklappen.
+            alt: item.beeld.alt || item.translation || "Foto bij een begrip uit de lijst",
+          },
+          options,
+          correctAnswers: [correctIndex],
+          type: "multiple_choice",
+          explanation: item.translation
+            ? `"${item.word}" betekent "${item.translation}".`
+            : `Op de foto: "${item.word}".`,
+        },
+      ];
+    }
+
+    // Afleiders uit de andere betekenissen. Een begrip met alleen een foto heeft er geen.
+    const { options, correctIndex } = metAfleiders(item.translation, anderen.map((i) => i.translation));
+    // Staat dit begrip als enige met tekst tussen foto's, dan valt er niets te kiezen.
+    if (options.length < 2 && wordItems.length > 1) return [];
+
+    return [
+      {
+        id: `qz-${index}`,
+        question: `Wat is de betekenis of vertaling van: "${item.word}"?`,
+        options,
+        correctAnswers: [correctIndex],
+        type: "multiple_choice",
+        explanation: `"${item.word}" betekent "${item.translation}".`,
+      },
+    ];
   });
 
   // Elke werkvorm zijn eigen code van zes tekens: dat is wat de cursist kan intypen.

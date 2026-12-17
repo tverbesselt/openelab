@@ -20,5 +20,7 @@ export function opfrisUitVragen(ex: OefeningVan<"quiz" | "lezen">): OpfrisItem[]
                 .join(" · "),
       bron: ex.title,
       toelichting: vraag.explanation,
+      // Een vraag over een foto zegt niets zonder die foto.
+      ...(vraag.media?.soort === "afbeelding" && { vraagBeeld: vraag.media }),
     }));
 }

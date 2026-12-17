@@ -22,6 +22,7 @@ import {
   leesVoortgang,
   levelsVan,
   naAntwoord,
+  ookJuist,
   soortVraag,
   stappen,
   tredeVan,
@@ -115,6 +116,8 @@ interface Vraag {
 interface Uitslag {
   oordeel: Oordeel;
   gegeven: string;
+  /** De cursist typte een ander woord uit de lijst dat hier even goed past. */
+  ookJuist?: boolean;
 }
 
 const KNOP =
@@ -300,13 +303,16 @@ export function RacePlayer({
     const naarB = vraag.soort === "kiesAB";
     const doel = naarB ? vraag.woord.b : vraag.woord.a;
     const typen = vraag.soort === "typBA";
-    const oordeel: Oordeel = typen ? beoordeel(gegeven, doel, race.spelling) : gegeven === doel ? "juist" : "fout";
+    let oordeel: Oordeel = typen ? beoordeel(gegeven, doel, race.spelling) : gegeven === doel ? "juist" : "fout";
+    // Twee woorden met dezelfde vertaling: het andere woord typen is geen fout.
+    const ander = typen && oordeel === "fout" ? ookJuist(gegeven, vraag.woord, race.woorden, "a", race.spelling) : null;
+    if (ander) oordeel = "juist";
     const trede = tredeVan(voortgang.stand, vraag.woord.id);
     const nieuweTrede = naAntwoord(trede, oordeel !== "fout");
     const stand = { ...voortgang.stand, [vraag.woord.id]: nieuweTrede };
     bewaar({ ...voortgang, stand });
     if (nieuweTrede >= GEKEND && trede < GEKEND) onGekend?.(vraag.woord.id);
-    setUitslag({ oordeel, gegeven });
+    setUitslag({ oordeel, gegeven, ookJuist: !!ander });
   };
 
   return (
@@ -571,7 +577,7 @@ function VraagKaart({
 
   // Een juist antwoord rijdt vanzelf door. Bij een fout of "bijna" leest de cursist eerst.
   useEffect(() => {
-    if (uitslag?.oordeel !== "juist") return;
+    if (uitslag?.oordeel !== "juist" || uitslag.ookJuist) return;
     const wacht = setTimeout(onVerder, 900);
     return () => clearTimeout(wacht);
     // onVerder verandert bij elke tekening; de wachttijd hangt alleen aan de uitslag.
@@ -670,15 +676,16 @@ function VraagKaart({
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden />
             )}
             <span>
-              {uitslag.oordeel === "juist" && "Juist"}
+              {uitslag.oordeel === "juist" && !uitslag.ookJuist && "Juist"}
+              {uitslag.ookJuist && "Ook juist. In deze lijst hoort hier nog een ander woord bij:"}
               {uitslag.oordeel === "bijna" && "Bijna helemaal juist. Let op de spelling:"}
               {uitslag.oordeel === "fout" && "Nog niet. Dit woord komt straks terug."}
             </span>
           </p>
-          {uitslag.oordeel !== "juist" && (
+          {(uitslag.oordeel !== "juist" || uitslag.ookJuist) && (
             <p className="mt-2 text-base">
               <span lang={taalGetoond}>{getoond}</span> ={" "}
-              <strong lang={taalDoel}>{goedeAntwoorden(doel).join(" of ")}</strong>
+              <strong lang={taalDoel}>{doel}</strong>
               {metSpraak && (
                 <button
                   type="button"
@@ -694,7 +701,7 @@ function VraagKaart({
         </div>
       )}
 
-      {uitslag && uitslag.oordeel !== "juist" && (
+      {uitslag && (uitslag.oordeel !== "juist" || uitslag.ookJuist) && (
         <button type="button" autoFocus={!typen} onClick={onVerder} className={`${KNOP} w-full mt-4`}>
           <span>Verder</span>
           <ArrowRight className="w-4 h-4" aria-hidden />

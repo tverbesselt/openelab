@@ -1,6 +1,6 @@
 import type { Exercise, FlashcardItem, Herhaling } from "./types";
 import { kaartUit, overDagen, plan, sleutel } from "./herhalen";
-import { opfrisItemsVan } from "./opfrissen";
+import { opfrisItemsVan, type OpfrisItem } from "./opfrissen";
 import { isBegrippenType } from "./begrippenBewerken";
 import { STANDAARD_TAAL } from "./spraak";
 
@@ -13,11 +13,16 @@ import { STANDAARD_TAAL } from "./spraak";
  * het antwoord achteraan, en de cursist zegt zelf of hij het wist.
  */
 
+/** Een antwoord is tekst of een foto: een begrip met alleen een foto telt ook mee. */
+function heeftAntwoord(item: OpfrisItem): boolean {
+  return Boolean(item.antwoord.trim() || item.antwoordBeeld);
+}
+
 /** De id's van alles wat uit deze oefening herhaald kan worden. */
 export function herhaalbareIds(ex: Exercise): string[] {
   const voorvoegsel = `${ex.id}-`;
   return opfrisItemsVan(ex)
-    .filter((item) => item.id.startsWith(voorvoegsel) && item.vraag.trim() && item.antwoord.trim())
+    .filter((item) => item.id.startsWith(voorvoegsel) && item.vraag.trim() && heeftAntwoord(item))
     .map((item) => item.id.slice(voorvoegsel.length));
 }
 
@@ -26,8 +31,15 @@ export function kaartVoorHerhaling(ex: Exercise, kaartId: string): FlashcardItem
   const kaart = kaartUit(ex, kaartId);
   if (kaart) return kaart;
   const item = opfrisItemsVan(ex).find((i) => i.id === `${ex.id}-${kaartId}`);
-  if (!item || !item.vraag.trim() || !item.antwoord.trim()) return null;
-  return { id: kaartId, front: item.vraag, back: item.antwoord, exampleSentence: item.toelichting };
+  if (!item || !item.vraag.trim() || !heeftAntwoord(item)) return null;
+  return {
+    id: kaartId,
+    front: item.vraag,
+    back: item.antwoord,
+    exampleSentence: item.toelichting,
+    ...(item.vraagBeeld && { beeldVoor: item.vraagBeeld }),
+    ...(item.antwoordBeeld && { beeld: item.antwoordBeeld }),
+  };
 }
 
 export interface KaartTalen {

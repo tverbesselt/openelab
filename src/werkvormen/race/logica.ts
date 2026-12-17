@@ -1,6 +1,7 @@
 import type { RaceVoortgang, RaceWoord, Woordrace } from "@/lib/types";
 import { normaliseerAntwoord } from "@/lib/typantwoord";
 import type { Begrip } from "@/lib/begrippen";
+import { andereJuiste, betekenisSleutels, betekenissen } from "@/lib/betekenissen";
 
 /*
  * De regels van de Woordrace, zonder scherm.
@@ -106,14 +107,21 @@ export function keuzesVoor(
 ): string[] {
   const juist = woord[kant];
   const vraagKant = kant === "a" ? "b" : "a";
-  const vraag = normaliseerAntwoord(woord[vraagKant]);
+  const vraag = betekenisSleutels(woord[vraagKant]);
+  const doel = betekenisSleutels(juist);
+  const raakt = (tekst: string, sleutels: Set<string>) => {
+    for (const s of betekenisSleutels(tekst)) if (sleutels.has(s)) return true;
+    return false;
+  };
   const gezien = new Set([normaliseerAntwoord(juist)]);
   const anders: string[] = [];
   for (const kandidaat of [...husselaar(level), ...husselaar(alle)]) {
     if (anders.length === 3) break;
     const sleutel = normaliseerAntwoord(kandidaat[kant]);
-    // Ook de vraagkant moet verschillen: twee woorden met dezelfde vertaling zijn beide juist.
-    if (gezien.has(sleutel) || normaliseerAntwoord(kandidaat[vraagKant]) === vraag) continue;
+    if (gezien.has(sleutel)) continue;
+    // Een woord dat een betekenis deelt met de vraag of met het antwoord, is ook juist of
+    // lijkt het: "aangezien" bij puisque, vu que en comme. Zo'n woord staat nooit bij de keuzes.
+    if (raakt(kandidaat[vraagKant], vraag) || raakt(kandidaat[kant], doel)) continue;
     gezien.add(sleutel);
     anders.push(kandidaat[kant]);
   }
@@ -150,9 +158,12 @@ export function toegelatenFouten(lengte: number): number {
   return Math.min(2, Math.floor(lengte / 5));
 }
 
-/** Een leraar schrijft soms twee goede antwoorden: "fiets / rijwiel". Elk deel telt. */
+/**
+ * Een leraar schrijft soms meer goede antwoorden in één vakje: "fiets / rijwiel", "dus, dan",
+ * "le/la collègue". Elk deel telt, en uitleg tussen haakjes hoef je niet mee te typen.
+ */
 export function goedeAntwoorden(antwoord: string): string[] {
-  const delen = antwoord.split("/").map((d) => d.trim()).filter(Boolean);
+  const delen = betekenissen(antwoord);
   return delen.length > 0 ? delen : [antwoord.trim()];
 }
 
@@ -181,6 +192,23 @@ export function beoordeel(gegeven: string, antwoord: string, spelling: Woordrace
     if (afstand(getypt, doel) <= toegelatenFouten(doel.length)) return "bijna";
   }
   return "fout";
+}
+
+/**
+ * De cursist typte niet het gevraagde woord, maar een ander woord uit de lijst dat even goed
+ * past: "comme" bij "aangezien", waar de lijst hier "puisque" bedoelde. Geeft dat woord terug.
+ * `kant` is de kant die de cursist typt.
+ */
+export function ookJuist(
+  gegeven: string,
+  woord: RaceWoord,
+  alle: RaceWoord[],
+  kant: "a" | "b",
+  spelling: Woordrace["spelling"]
+): RaceWoord | null {
+  const vraagKant = kant === "a" ? "b" : "a";
+  const anderen = andereJuiste(woord, alle, (w) => w[vraagKant], (w) => w[kant]);
+  return anderen.find((w) => beoordeel(gegeven, w[kant], spelling) !== "fout") ?? null;
 }
 
 /* ── Woorden uit een lijst ─────────────────────────────────────────────────── */

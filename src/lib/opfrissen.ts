@@ -1,4 +1,4 @@
-import { Exercise } from "./types";
+import { Exercise, QuizMedia } from "./types";
 import { werkvormVan } from "@/werkvormen/register";
 
 /*
@@ -18,6 +18,10 @@ export interface OpfrisItem {
   bron: string;
   /** Extra uitleg bij een quizvraag, als de leraar die meegaf. */
   toelichting?: string;
+  /** Een foto waar de vraag over gaat, bijvoorbeeld bij een quizvraag. */
+  vraagBeeld?: QuizMedia;
+  /** Een foto bij het antwoord. Daarmee mag `antwoord` leeg zijn: de foto is het antwoord. */
+  antwoordBeeld?: QuizMedia;
 }
 
 /**

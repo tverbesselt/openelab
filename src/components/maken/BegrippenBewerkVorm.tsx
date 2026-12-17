@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { leesBegrippen, schrijfBegrippen } from "@/lib/begrippen";
+import { fotosVan, leesBegrippen, schrijfBegrippen, type Fotos } from "@/lib/begrippen";
 import { begrippenVan, inhoudMetBegrippen, isBegrippenType } from "@/lib/begrippenBewerken";
 import type { Exercise } from "@/lib/types";
 import { STANDAARD_TAAL } from "@/lib/spraak";
@@ -10,6 +10,7 @@ import { Veld, Foutmelding, MaakKnop, Toelichting, INVOER, INVOER_MONO } from ".
 import { TaalKiezer } from "./TaalKiezer";
 import { KaartKiezer, kaartKeuzes } from "./KaartKiezer";
 import { BegrippenVoorbeeld } from "./BegrippenVorm";
+import { BegripFotos } from "./BegripFotos";
 
 /**
  * Flashcards, matching of de woordentrainer aanpassen. Die maak je samen uit één
@@ -21,6 +22,10 @@ export default function BegrippenBewerkVorm(p: VormProps) {
   const [begrippen, setBegrippen] = useState(() =>
     bestaand ? schrijfBegrippen(begrippenVan(bestaand) ?? []) : ""
   );
+  const [fotos, setFotos] = useState<Fotos>(() =>
+    bestaand ? fotosVan(begrippenVan(bestaand) ?? []) : {}
+  );
+  const [uploads, setUploads] = useState(0);
   const [betekenisTaal, setBetekenisTaal] = useState(
     bestaand?.didacticConfig.betekenisTaal ?? STANDAARD_TAAL
   );
@@ -35,13 +40,17 @@ export default function BegrippenBewerkVorm(p: VormProps) {
 
   // Matching heeft geen kaarten die je omdraait: daar valt niets te kiezen.
   const metKaarten = bestaand.type === "flashcard" || bestaand.type === "wordtrainer";
+  // De woordentrainer laat typen en dicteren: daar heeft elk woord een betekenis in tekst nodig.
+  const metFotos = bestaand.type === "flashcard" || bestaand.type === "matching";
 
   const bewaar = (e: React.FormEvent) => {
     e.preventDefault();
-    const { begrippen: items } = leesBegrippen(begrippen);
+    const { begrippen: items } = leesBegrippen(begrippen, metFotos ? fotos : undefined);
     if (items.length === 0) {
       p.setFout(
-        "Zet een puntkomma of een tab tussen het begrip en de betekenis. Bijvoorbeeld: maison;het huis"
+        metFotos
+          ? "Geef elk begrip een betekenis of een foto. Zet een puntkomma of een tab tussen het begrip en de betekenis, bijvoorbeeld maison;het huis. Of zet alleen het woord op de regel en kies er een foto bij."
+          : "Zet een puntkomma of een tab tussen het begrip en de betekenis. Bijvoorbeeld: maison;het huis"
       );
       return;
     }
@@ -86,7 +95,11 @@ export default function BegrippenBewerkVorm(p: VormProps) {
 
       <Veld
         label="Je begrippen"
-        hint="Eén per regel: begrip, puntkomma, betekenis. Plakken uit Excel of Word werkt ook, daar staan tabs tussen."
+        hint={
+          metFotos
+            ? "Eén per regel: begrip, puntkomma, betekenis. Plakken uit Excel of Word werkt ook, daar staan tabs tussen. Werk je zonder vertaling, bijvoorbeeld in NT2? Zet dan alleen het woord op elke regel en kies er hieronder een foto bij."
+            : "Eén per regel: begrip, puntkomma, betekenis. Plakken uit Excel of Word werkt ook, daar staan tabs tussen."
+        }
       >
         <textarea
           rows={10}
@@ -98,12 +111,21 @@ export default function BegrippenBewerkVorm(p: VormProps) {
       </Veld>
 
       <Toelichting>
-        Een voorbeeldzin of foto bij een begrip blijft staan, zolang je het begrip zelf niet
-        verandert. Je past alleen deze werkvorm aan: maakte je flashcards, matching en een quiz
+        Een voorbeeldzin{metFotos ? " of foto" : ""} bij een begrip blijft staan, zolang je het
+        begrip zelf niet verandert. Je past alleen deze werkvorm aan: maakte je flashcards, matching en een quiz
         uit dezelfde lijst, dan pas je die elk apart aan.
       </Toelichting>
 
-      <BegrippenVoorbeeld tekst={begrippen} />
+      <BegrippenVoorbeeld tekst={begrippen} fotos={metFotos ? fotos : undefined} />
+
+      {metFotos && (
+        <BegripFotos
+          tekst={begrippen}
+          fotos={fotos}
+          onWijzig={setFotos}
+          onBezig={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))}
+        />
+      )}
 
       <TaalKiezer
         waarde={p.spraakTaal}
@@ -125,7 +147,7 @@ export default function BegrippenBewerkVorm(p: VormProps) {
 
       <Foutmelding tekst={p.fout} />
 
-      <MaakKnop bezig={p.bezig} label={knopTekst(p, "Bewaar")} />
+      <MaakKnop bezig={p.bezig} uploads={uploads} label={knopTekst(p, "Bewaar")} />
     </form>
   );
 }

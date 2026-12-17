@@ -1,4 +1,5 @@
 import { hussel } from "@/lib/hussel";
+import { AfdrukFoto } from "../gedeeld/afdruk";
 import type { AfdrukProps } from "../soorten";
 
 export default function Afdruk({ oefening, metAntwoorden }: AfdrukProps<"matching">) {
@@ -11,7 +12,13 @@ export default function Afdruk({ oefening, metAntwoorden }: AfdrukProps<"matchin
           {oefening.content.matchingPairs.map((paar) => (
             <li key={paar.id} className="text-sm">
               {paar.left}
-              {metAntwoorden && <strong> — {paar.right}</strong>}
+              {metAntwoorden && (
+                <strong>
+                  {" — "}
+                  {paar.beeld && <AfdrukFoto beeld={paar.beeld} />}
+                  {paar.right}
+                </strong>
+              )}
             </li>
           ))}
         </ol>
@@ -19,6 +26,7 @@ export default function Afdruk({ oefening, metAntwoorden }: AfdrukProps<"matchin
           <ul className="space-y-3">
             {hussel(oefening.content.matchingPairs).map((paar) => (
               <li key={paar.id} className="text-sm">
+                {paar.beeld && <AfdrukFoto beeld={paar.beeld} />}
                 {paar.right}
               </li>
             ))}

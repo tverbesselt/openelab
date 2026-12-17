@@ -4,10 +4,11 @@ import React, { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { generateExercisesFromWordList } from "@/lib/didacticEngine";
 import { STANDAARD_TAAL } from "@/lib/spraak";
-import { leesBegrippen } from "@/lib/begrippen";
+import { leesBegrippen, type Fotos } from "@/lib/begrippen";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import type { VormProps } from "@/werkvormen/soorten";
 import { Veld, Foutmelding } from "./Velden";
+import { BegripFotos } from "./BegripFotos";
 import { TaalKiezer } from "./TaalKiezer";
 import { KaartKiezer, kaartKeuzes } from "./KaartKiezer";
 
@@ -19,17 +20,19 @@ export default function BegrippenVorm(p: VormProps) {
   const { isAan } = useInstellingen();
   const [titel, setTitel] = useState("");
   const [begrippen, setBegrippen] = useState("");
+  const [fotos, setFotos] = useState<Fotos>({});
+  const [uploads, setUploads] = useState(0);
   const [betekenisTaal, setBetekenisTaal] = useState(STANDAARD_TAAL);
   const [betekenisEerst, setBetekenisEerst] = useState(false);
   const [spreekVanzelf, setSpreekVanzelf] = useState(false);
 
   const maakUitBegrippen = (e: React.FormEvent) => {
     e.preventDefault();
-    const { begrippen: items } = leesBegrippen(begrippen);
+    const { begrippen: items } = leesBegrippen(begrippen, fotos);
 
     if (items.length === 0) {
       p.setFout(
-        "Zet een puntkomma of een tab tussen het begrip en de betekenis. Bijvoorbeeld: maison;het huis"
+        "Geef elk begrip een betekenis of een foto. Zet een puntkomma of een tab tussen het begrip en de betekenis, bijvoorbeeld maison;het huis. Of zet alleen het woord op de regel en kies er een foto bij."
       );
       return;
     }
@@ -48,7 +51,13 @@ export default function BegrippenVorm(p: VormProps) {
         kaart: kaartKeuzes(betekenisEerst, spreekVanzelf),
       }
     );
-    p.bewaar([flashcardExercise, matchingExercise, quizExercise].filter((ex) => isAan(ex.type)));
+    // Een quiz zonder vragen (elk begrip heeft dezelfde betekenis) maken we niet mee.
+    const metInhoud = quizExercise.type === "quiz" && quizExercise.content.questions.length > 0;
+    p.bewaar(
+      [flashcardExercise, matchingExercise, ...(metInhoud ? [quizExercise] : [])].filter((ex) =>
+        isAan(ex.type)
+      )
+    );
   };
 
   return (
@@ -69,7 +78,7 @@ export default function BegrippenVorm(p: VormProps) {
 
       <Veld
         label="Je begrippen"
-        hint="Eén per regel: begrip, puntkomma, betekenis. Plakken uit Excel of Word werkt ook, daar staan tabs tussen."
+        hint="Eén per regel: begrip, puntkomma, betekenis. Plakken uit Excel of Word werkt ook, daar staan tabs tussen. Werk je zonder vertaling, bijvoorbeeld in NT2? Zet dan alleen het woord op elke regel en kies er hieronder een foto bij."
       >
         <textarea
           rows={7}
@@ -88,7 +97,14 @@ export default function BegrippenVorm(p: VormProps) {
         spreiden, niet te veel voor één beurt.
       </p>
 
-      <BegrippenVoorbeeld tekst={begrippen} />
+      <BegrippenVoorbeeld tekst={begrippen} fotos={fotos} />
+
+      <BegripFotos
+        tekst={begrippen}
+        fotos={fotos}
+        onWijzig={setFotos}
+        onBezig={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))}
+      />
 
       <TaalKiezer
         waarde={p.spraakTaal}
@@ -112,10 +128,16 @@ export default function BegrippenVorm(p: VormProps) {
 
       <button
         type="submit"
-        disabled={p.bezig}
+        disabled={p.bezig || uploads > 0}
         className="w-full py-3 rounded-xl bg-merk-800 hover:bg-merk-900 disabled:opacity-60 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2"
       >
-        <span>{p.bezig ? "Bezig met bewaren ..." : "Maak mijn werkvormen"}</span>
+        <span>
+          {p.bezig
+            ? "Bezig met bewaren ..."
+            : uploads > 0
+              ? "Even wachten tot de upload klaar is ..."
+              : "Maak mijn werkvormen"}
+        </span>
         <ArrowRight className="w-4 h-4" />
       </button>
     </form>
@@ -126,8 +148,16 @@ export default function BegrippenVorm(p: VormProps) {
  * Controlestap bij een begrippenlijst: wat las Open E-lab in, en wat viel weg? Wie uit Excel
  * plakt, ziet zo meteen of de kolommen goed uit elkaar gehaald zijn.
  */
-export function BegrippenVoorbeeld({ tekst }: { tekst: string }) {
-  const { begrippen, overgeslagen } = leesBegrippen(tekst);
+export function BegrippenVoorbeeld({
+  tekst,
+  fotos,
+}: {
+  tekst: string;
+  /** Alleen waar een foto de betekenis mag vervangen: flashcards en matching. */
+  fotos?: Fotos;
+}) {
+  const { begrippen, overgeslagen } = leesBegrippen(tekst, fotos);
+  const waarom = fotos ? "daar staat geen betekenis en geen foto bij" : "daar staat geen scheiding in";
   if (begrippen.length === 0 && overgeslagen.length === 0) return null;
 
   return (
@@ -136,7 +166,9 @@ export function BegrippenVoorbeeld({ tekst }: { tekst: string }) {
 
       {begrippen.length === 0 ? (
         <p className="text-xs text-amber-800">
-          Nog geen enkele regel heeft een scheiding tussen het begrip en de betekenis.
+          {fotos
+            ? "Nog geen enkel begrip heeft een betekenis of een foto."
+            : "Nog geen enkele regel heeft een scheiding tussen het begrip en de betekenis."}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100">
@@ -144,7 +176,16 @@ export function BegrippenVoorbeeld({ tekst }: { tekst: string }) {
             <li key={index} className="flex items-baseline gap-3 py-1.5 text-sm">
               <span className="font-bold text-slate-900">{begrip.word}</span>
               <span className="text-slate-500">=</span>
-              <span className="text-slate-700 min-w-0 truncate">{begrip.translation}</span>
+              {begrip.beeld && (
+                <img
+                  src={begrip.beeld.url}
+                  alt=""
+                  className="self-center w-6 h-6 rounded object-cover border border-slate-200 shrink-0"
+                />
+              )}
+              <span className="text-slate-700 min-w-0 truncate">
+                {begrip.translation || "de foto"}
+              </span>
             </li>
           ))}
         </ul>
@@ -154,7 +195,7 @@ export function BegrippenVoorbeeld({ tekst }: { tekst: string }) {
         {begrippen.length} {begrippen.length === 1 ? "begrip klaar" : "begrippen klaar"}
         {begrippen.length > 4 && ", de eerste 4 staan hierboven"}
         {overgeslagen.length > 0 &&
-          `. ${overgeslagen.length} ${overgeslagen.length === 1 ? "regel valt" : "regels vallen"} weg: daar staat geen scheiding in`}
+          `. ${overgeslagen.length} ${overgeslagen.length === 1 ? "regel valt" : "regels vallen"} weg: ${waarom}`}
         .
       </p>
     </div>

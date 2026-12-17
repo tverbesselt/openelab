@@ -43,7 +43,16 @@ export interface FlashcardItem {
   front: string;
   back: string;
   audio?: string;
-  image?: string;
+  /**
+   * Een foto bij de betekenis, op de achterkant. Met een foto mag `back` leeg zijn: dan is
+   * de foto zelf de betekenis. Zo werkt een lijst ook zonder vertaling, bijvoorbeeld in NT2.
+   */
+  beeld?: QuizMedia;
+  /**
+   * Een foto bij de vraag, op de voorkant. Alleen bij een herhaalkaart uit een quizvraag
+   * met een foto: zonder die foto zegt de vraag niets.
+   */
+  beeldVoor?: QuizMedia;
   exampleSentence?: string;
 }
 
@@ -121,6 +130,8 @@ export interface MatchingPair {
   id: string;
   left: string;
   right: string;
+  /** Een foto bij de rechterkant. Met een foto mag `right` leeg zijn, zoals bij een flashcard. */
+  beeld?: QuizMedia;
 }
 
 export interface WordTrainerItem {

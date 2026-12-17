@@ -1,17 +1,18 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { MatchingPair } from "@/lib/types";
+import { MatchingPair, QuizMedia } from "@/lib/types";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
+import { OptieBronnen } from "@/werkvormen/gedeeld/VraagMedia";
 
 interface MatchingPlayerProps {
   pairs: MatchingPair[];
 }
 
 export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
-  const [links, setLinks] = useState<{ id: string; text: string }[]>([]);
-  const [rechts, setRechts] = useState<{ id: string; text: string }[]>([]);
+  const [links, setLinks] = useState<Kaartje[]>([]);
+  const [rechts, setRechts] = useState<Kaartje[]>([]);
 
   const [gekozenLinks, setGekozenLinks] = useState<string | null>(null);
   const [gekozenRechts, setGekozenRechts] = useState<string | null>(null);
@@ -24,7 +25,9 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
 
   const schud = () => {
     setLinks(pairs.map((p) => ({ id: p.id, text: p.left })).sort(() => 0.5 - Math.random()));
-    setRechts(pairs.map((p) => ({ id: p.id, text: p.right })).sort(() => 0.5 - Math.random()));
+    setRechts(
+      pairs.map((p) => ({ id: p.id, text: p.right, beeld: p.beeld })).sort(() => 0.5 - Math.random())
+    );
   };
 
   useEffect(schud, [pairs]);
@@ -62,6 +65,7 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
   };
 
   const allesGevonden = pairs.length > 0 && gevonden.length === pairs.length;
+  const metFotos = pairs.some((p) => p.beeld);
 
   if (allesGevonden) {
     return (
@@ -99,7 +103,9 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
         <span>
           {gevonden.length} van de {pairs.length} paren gevonden
         </span>
-        <span>Klik links een begrip aan en daarna rechts de juiste betekenis.</span>
+        <span>
+          Klik links een begrip aan en daarna rechts de juiste {metFotos ? "foto of betekenis" : "betekenis"}.
+        </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -118,8 +124,17 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
           onKlik={klikRechts}
         />
       </div>
+
+      <OptieBronnen media={rechts.map((r) => r.beeld ?? null)} />
     </div>
   );
+}
+
+/** Wat in een kolom staat: tekst, een foto, of allebei. */
+interface Kaartje {
+  id: string;
+  text: string;
+  beeld?: QuizMedia;
 }
 
 function Kolom({
@@ -129,7 +144,7 @@ function Kolom({
   fout,
   onKlik,
 }: {
-  items: { id: string; text: string }[];
+  items: Kaartje[];
   gevonden: string[];
   gekozen: string | null;
   fout: boolean;
@@ -156,7 +171,16 @@ function Kolom({
             onClick={() => onKlik(item.id)}
             className={`w-full p-4 rounded-xl border text-sm text-left transition-colors flex items-center justify-between gap-2 ${stijl}`}
           >
-            <span>{item.text}</span>
+            <span className="min-w-0">
+              {item.beeld && (
+                <img
+                  src={item.beeld.url}
+                  alt={item.beeld.alt || (item.text ? "" : "Foto bij een begrip")}
+                  className={`block h-20 w-auto max-w-full rounded-lg bg-white object-contain ${item.text ? "mb-1.5" : ""}`}
+                />
+              )}
+              {item.text}
+            </span>
             {isGevonden && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
           </button>
         );

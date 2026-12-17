@@ -5,7 +5,7 @@ import type { SpelerProps, AfdrukProps, Werkvorm } from "../soorten";
 export const matching: Werkvorm<"matching"> = {
   id: "matching",
   label: "Matching",
-  uitleg: "Cursisten koppelen begrippen aan de juiste betekenis.",
+  uitleg: "Cursisten koppelen begrippen aan de juiste betekenis of foto.",
   icon: Link2,
   waar: "cursist",
   eenheid: ["paar", "paren"],
@@ -21,6 +21,7 @@ export const matching: Werkvorm<"matching"> = {
       vraag: paar.left,
       antwoord: paar.right,
       bron: ex.title,
+      ...(paar.beeld && { antwoordBeeld: paar.beeld }),
     })),
   voorbeelden: () => import("./voorbeelden").then((m) => m.voorbeelden),
   Speler: dynamic<SpelerProps<"matching">>(() => import("./Speler")),

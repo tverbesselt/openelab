@@ -19,6 +19,7 @@ export const flashcard: Werkvorm<"flashcard"> = {
       antwoord: kaart.back,
       bron: ex.title,
       toelichting: kaart.exampleSentence,
+      ...(kaart.beeld && { antwoordBeeld: kaart.beeld }),
     })),
   Speler: dynamic<SpelerProps<"flashcard">>(() => import("./Speler")),
   Afdruk: dynamic<AfdrukProps<"flashcard">>(() => import("./Afdruk")),

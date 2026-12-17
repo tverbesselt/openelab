@@ -9,6 +9,8 @@ import { opfrisItems, kiesWillekeurig, type OpfrisItem } from "@/lib/opfrissen";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { Studietip } from "@/components/Studietip";
 import { FunctiePoort } from "@/components/FunctiePoort";
+import { Bronvermelding } from "@/werkvormen/gedeeld/VraagMedia";
+import type { QuizMedia } from "@/lib/types";
 
 /*
  * Dagelijkse herhaling voor op het digibord. Vijf minuten aan het begin van de les,
@@ -16,6 +18,24 @@ import { FunctiePoort } from "@/components/FunctiePoort";
  */
 
 const AANTALLEN = [3, 5, 8];
+
+/** Een foto bij de vraag of het antwoord, groot genoeg voor achteraan in de klas. */
+function BordFoto({ beeld }: { beeld: QuizMedia }) {
+  return (
+    <figure className="mb-4">
+      <img
+        src={beeld.url}
+        alt={beeld.alt ?? ""}
+        className="block max-h-[38vh] w-auto max-w-full rounded-2xl bg-white object-contain"
+      />
+      {beeld.bron && (
+        <figcaption className="mt-1 text-[10px] text-white/70">
+          <Bronvermelding bron={beeld.bron} />
+        </figcaption>
+      )}
+    </figure>
+  );
+}
 
 function OpfrissenPaginaInhoud() {
   const { isLeraar } = useAuth();
@@ -81,6 +101,7 @@ function OpfrissenPaginaInhoud() {
             Uit een vorige les
           </span>
 
+          {item.vraagBeeld && <BordFoto beeld={item.vraagBeeld} />}
           <p className="text-2xl sm:text-4xl font-extrabold leading-snug">{item.vraag}</p>
 
           {toont ? (
@@ -88,9 +109,12 @@ function OpfrissenPaginaInhoud() {
               <span className="text-xs uppercase font-bold tracking-widest text-white/70 block mb-2">
                 Antwoord
               </span>
-              <p className="text-xl sm:text-3xl font-extrabold text-merk-300 leading-snug">
-                {item.antwoord}
-              </p>
+              {item.antwoordBeeld && <BordFoto beeld={item.antwoordBeeld} />}
+              {item.antwoord && (
+                <p className="text-xl sm:text-3xl font-extrabold text-merk-300 leading-snug">
+                  {item.antwoord}
+                </p>
+              )}
               {item.toelichting && (
                 <p className="text-sm sm:text-base text-white/80 mt-3 leading-relaxed">
                   {item.toelichting}

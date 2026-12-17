@@ -17,7 +17,10 @@ import { MAX_WOORDEN, MIN_WOORDEN, PER_LEVEL_KEUZES, levelsVan, woordenUit } fro
 
 /** De woorden van een bestaande oefening, als ze een woordenlijst heeft. */
 function begrippenUit(ex: Exercise): Begrip[] {
-  if (ex.type === "flashcard") return ex.content.flashcards.map((k) => ({ word: k.front, translation: k.back }));
+  // Een kaart met alleen een foto heeft geen vertaling om in te typen: die doet niet mee.
+  if (ex.type === "flashcard") {
+    return ex.content.flashcards.filter((k) => k.back.trim()).map((k) => ({ word: k.front, translation: k.back }));
+  }
   if (ex.type === "wordtrainer") return ex.content.wordTrainerItems.map((w) => ({ word: w.word, translation: w.translation }));
   if (ex.type === "race") return ex.content.race.woorden.map((w) => ({ word: w.a, translation: w.b }));
   return [];

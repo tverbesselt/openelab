@@ -1,11 +1,12 @@
-import type { Exercise, FlashcardItem, InhoudPerType, MatchingPair, OefeningVan, WordTrainerItem } from "./types";
+import type { Exercise, FlashcardItem, InhoudPerType, MatchingPair, OefeningVan, QuizMedia, WordTrainerItem } from "./types";
 import type { Begrip } from "./begrippen";
 
 /*
  * Flashcards, matching en de woordentrainer pas je aan als een begrippenlijst: één begrip
  * en zijn betekenis per regel. Een kaart kan meer hebben dan dat (een voorbeeldzin, een
- * foto, een geluid). Wat bij een begrip hoort dat blijft staan, blijft dus mee, met zijn id:
- * zo loopt de herhaalplanning van een cursist gewoon door.
+ * geluid). Wat bij een begrip hoort dat blijft staan, blijft dus mee, met zijn id: zo loopt
+ * de herhaalplanning van een cursist gewoon door. De foto bij een begrip komt uit het
+ * formulier, net als de betekenis.
  */
 
 /** De werkvormen die je als begrippenlijst aanpast. */
@@ -20,9 +21,17 @@ export function isBegrippenType(type: string): type is BegrippenType {
 export function begrippenVan(ex: Exercise): Begrip[] | null {
   switch (ex.type) {
     case "flashcard":
-      return ex.content.flashcards.map((k) => ({ word: k.front, translation: k.back }));
+      return ex.content.flashcards.map((k) => ({
+        word: k.front,
+        translation: k.back,
+        ...(k.beeld && { beeld: k.beeld }),
+      }));
     case "matching":
-      return ex.content.matchingPairs.map((p) => ({ word: p.left, translation: p.right }));
+      return ex.content.matchingPairs.map((p) => ({
+        word: p.left,
+        translation: p.right,
+        ...(p.beeld && { beeld: p.beeld }),
+      }));
     case "wordtrainer":
       return ex.content.wordTrainerItems.map((w) => ({ word: w.word, translation: w.translation }));
     default:
@@ -57,6 +66,14 @@ function koppel<T extends { id: string }>(
   });
 }
 
+/** De foto volgt de lijst: wie ze in het formulier weghaalt, haalt ze ook uit de oefening. */
+function metBeeld<T extends { beeld?: QuizMedia }>(item: T, beeld: QuizMedia | undefined): T {
+  const uit = { ...item };
+  if (beeld) uit.beeld = beeld;
+  else delete uit.beeld;
+  return uit;
+}
+
 /** De nieuwe inhoud uit de aangepaste lijst, met wat bij een gebleven begrip hoorde. */
 export function inhoudMetBegrippen(
   ex: OefeningVan<BegrippenType>,
@@ -66,7 +83,7 @@ export function inhoudMetBegrippen(
     case "flashcard": {
       const oud = ex.content.flashcards;
       const flashcards: FlashcardItem[] = koppel(oud, begrippen, (k) => k.front, "fc").map((k, i) => ({
-        ...k,
+        ...metBeeld(k, begrippen[i].beeld),
         front: begrippen[i].word,
         back: begrippen[i].translation,
       }));
@@ -75,7 +92,7 @@ export function inhoudMetBegrippen(
     case "matching": {
       const oud = ex.content.matchingPairs;
       const matchingPairs: MatchingPair[] = koppel(oud, begrippen, (p) => p.left, "mp").map((p, i) => ({
-        ...p,
+        ...metBeeld(p, begrippen[i].beeld),
         left: begrippen[i].word,
         right: begrippen[i].translation,
       }));

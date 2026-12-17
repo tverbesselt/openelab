@@ -4,6 +4,7 @@ import {
   afgelegd,
   afstand,
   beoordeel,
+  ookJuist,
   keuzesVoor,
   kiesVolgende,
   levelsVan,
@@ -193,5 +194,42 @@ describe("een gekend woord in de herhaalplanning", () => {
     expect(herhaalbareIds(race)).toContain("rw-1");
     expect(kaartVoorHerhaling(race, "rw-1")).toMatchObject({ front: "house", back: "maison" });
     expect(talenVoorHerhaling(race)).toEqual({ voorkant: "en-GB", achterkant: "fr-FR" });
+  });
+});
+
+describe("woorden met een gedeelde vertaling", () => {
+  const zelfde = <T,>(l: T[]) => l;
+  const lijst: RaceWoord[] = [
+    { id: "1", a: "aangezien", b: "puisque" },
+    { id: "2", a: "gezien, aangezien", b: "vu que" },
+    { id: "3", a: "aangezien, omdat", b: "comme" },
+    { id: "4", a: "omdat", b: "parce que" },
+    { id: "5", a: "want", b: "car" },
+    { id: "6", a: "maar", b: "mais" },
+    { id: "7", a: "dus", b: "donc" },
+    { id: "8", a: "wensen (s…)", b: "souhaiter" },
+    { id: "9", a: "wensen (d…)", b: "désirer" },
+  ];
+
+  it("zet geen woord bij de keuzes dat ook juist is", () => {
+    expect(keuzesVoor(lijst[0], lijst, lijst, "b", zelfde)).toEqual(["puisque", "parce que", "car", "mais"]);
+    // Andersom: bij "comme" staan "omdat" en "aangezien" niet als foute keuze.
+    expect(keuzesVoor(lijst[2], lijst, lijst, "a", zelfde)).toEqual(["aangezien, omdat", "want", "maar", "dus"]);
+  });
+
+  it("rekent elk deel goed en laat uitleg tussen haakjes weg", () => {
+    expect(beoordeel("omdat", "aangezien, omdat", "exact")).toBe("juist");
+    expect(beoordeel("opdat", "opdat, zodat (+ subj.)", "exact")).toBe("juist");
+    expect(beoordeel("wensen", "wensen (s…)", "exact")).toBe("juist");
+    expect(beoordeel("être la benjamine", "être le/la benjamin(e)", "exact")).toBe("juist");
+    expect(beoordeel("la cadette", "être le cadet, la cadette", "exact")).toBe("juist");
+    expect(beoordeel("want", "aangezien, omdat", "soepel")).toBe("fout");
+  });
+
+  it("rekent een ander woord met dezelfde vertaling goed", () => {
+    expect(ookJuist("comme", lijst[0], lijst, "b", "soepel")?.id).toBe("3");
+    expect(ookJuist("car", lijst[0], lijst, "b", "soepel")).toBeNull();
+    // Met een tip van de leraar is er maar één antwoord bedoeld.
+    expect(ookJuist("désirer", lijst[7], lijst, "b", "soepel")).toBeNull();
   });
 });

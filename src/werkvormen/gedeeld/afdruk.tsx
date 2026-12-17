@@ -1,4 +1,5 @@
 import React from "react";
+import type { QuizMedia } from "@/lib/types";
 
 /*
  * Bouwstenen voor een werkblad. Opmaak volgens een heldere schrijfstijl:
@@ -25,8 +26,23 @@ export function Schrijfruimte({ regels = 3 }: { regels?: number }) {
   );
 }
 
+/** Een foto op een werkblad: klein genoeg om er twintig op één blad te krijgen. */
+export function AfdrukFoto({ beeld }: { beeld: QuizMedia }) {
+  return (
+    <img
+      src={beeld.url}
+      alt={beeld.alt ?? ""}
+      className="block max-h-24 w-auto max-w-full object-contain my-1"
+    />
+  );
+}
+
 /** Kaartjes om uit te knippen: de vraag vooraan, het antwoord achteraan. */
-export function Knipblad({ kaarten }: { kaarten: { id: string; voor: string; achter: string }[] }) {
+export function Knipblad({
+  kaarten,
+}: {
+  kaarten: { id: string; voor: string; achter: string; beeld?: QuizMedia }[];
+}) {
   return (
     <section>
       <h2 className="text-base font-bold mb-1">Knip de kaartjes uit</h2>
@@ -39,7 +55,8 @@ export function Knipblad({ kaarten }: { kaarten: { id: string; voor: string; ach
             <div className="p-3 min-h-16 flex items-center justify-center text-center font-bold">
               {kaart.voor}
             </div>
-            <div className="p-3 min-h-16 flex items-center justify-center text-center border-t border-dashed border-black text-sm">
+            <div className="p-3 min-h-16 flex flex-col items-center justify-center text-center border-t border-dashed border-black text-sm">
+              {kaart.beeld && <AfdrukFoto beeld={kaart.beeld} />}
               {kaart.achter}
             </div>
           </div>
