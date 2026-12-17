@@ -21,6 +21,17 @@ Schakel per lesfase of functie in of uit wat jouw school aanbiedt. Uitgeschakeld
 
 Sommige functies hangen van een andere af (zoals *Quizwedstrijd* van *Eenvoudige quiz*, of *Gespreid herhalen* van *Flashcards*). De beheerpagina meldt dat automatisch.
 
+Een nieuwe werkvorm of functie staat na een update meteen aan. Wil je ze eerst uitproberen, zet ze dan uit en open ze voor testers.
+
+### Testers
+
+Wat uit staat, kan je openzetten voor **testers**. Zij zien en gebruiken het al, de rest van de school niet. Zo probeer je iets uit met enkele collega's of een proefklas.
+
+1. Zet de werkvorm of functie uit en kies **Open voor testers**. Klik op **Bewaren**.
+2. Voeg onder **Testers** de e-mailadressen toe waarmee die mensen zich aanmelden. Dat kunnen leraren en cursisten zijn.
+
+Materiaal dat een tester met een code deelt, werkt ook voor cursisten zonder account.
+
 ---
 
 ## 3. Didactische tips
@@ -48,6 +59,24 @@ De app én `firestore.rules` (en `storage.rules`) passen exact dezelfde toegangs
 
 ---
 
-## 6. Organisatiemappen
+## 6. Beheerders en gedeeld materiaal
+
+Onder **Beheerders** voeg je collega's toe die Open E-lab mee beheren. Niemand kan zichzelf beheerder maken; de eerste zet je in de Firebase-console (zie [INSTALLEREN.md](INSTALLEREN.md)).
+
+---
+
+## 7. Organisatiemappen
 
 Op de pagina **Mappen** (`/mappen`) kunnen beheerders gedeelde **organisatiemappen** (inclusief submappen) aanmaken, hernoemen en ordenen. Elke leraar van de school kan door die structuur bladeren en gedeeld materiaal snel terugvinden.
+
+---
+
+## 8. Cursisten, punten en Moodle
+
+Drie schakelaars bij *Voor cursisten* verdienen een woord uitleg:
+
+- **Mijn oefeningen:** een aangemelde cursist vindt terug wat hij opende of bewaarde.
+- **Zelf maken:** een aangemelde cursist maakt eigen woordenlijsten en oefent ermee. Alleen hij ziet ze. Dit werkt alleen als *Mijn oefeningen* aan staat.
+- **Op punten:** een leraar kan een oefening die zichzelf verbetert op punten zetten. De score gaat naar het cijferboek als Moodle gekoppeld is.
+
+De koppeling met Moodle stel je op de server in, niet in Beheer: zie [MOODLE_KOPPELING.md](MOODLE_KOPPELING.md).

@@ -158,7 +158,7 @@ function BibliotheekInhoud() {
       // Het overzicht bevat de inhoud niet: de kopie vertrekt van de volledige oefening.
       const bron = await opslag.oefening(ex.id);
       if (!bron) {
-        setMelding(`"${ex.title}" bestaat niet meer.`);
+        toonMelding(`"${ex.title}" bestaat niet meer.`);
         return;
       }
       if (!gebruiker) return;

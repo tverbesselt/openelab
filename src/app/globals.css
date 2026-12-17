@@ -141,14 +141,17 @@ html[data-tekst="extra"] {
   font-size: 125%;
 }
 
-html[data-leesbaar="aan"] {
-  letter-spacing: 0.025em;
-  word-spacing: 0.14em;
-  line-height: 1.7;
+/* Ruimer lezen: meer lucht tussen regels, letters en woorden. Dat maakt het
+   woordbeeld rustiger, wat vooral bij dyslexie scheelt. */
+html[data-lezen="ruim"] body {
+  line-height: 1.85;
+  letter-spacing: 0.02em;
+  word-spacing: 0.08em;
 }
 
-html[data-leesbaar="aan"] body {
-  --achtergrond: #f7f4ec;
+html[data-lezen="ruim"] p,
+html[data-lezen="ruim"] li {
+  max-width: 62ch;
 }
 
 html[data-contrast="hoog"] body {
@@ -176,6 +179,11 @@ html[data-contrast="hoog"] .border-slate-100,
 html[data-contrast="hoog"] .border-slate-200,
 html[data-contrast="hoog"] .border-slate-300 {
   border-color: #475569;
+}
+
+html[data-contrast="hoog"] .placeholder-slate-300::placeholder,
+html[data-contrast="hoog"] .placeholder-slate-400::placeholder {
+  color: #475569;
 }
 
 /* ── Ingesloten in Moodle ───────────────────────────────────────────────────
@@ -212,7 +220,7 @@ html[data-inbed] main {
     margin: 0 !important;
   }
 
-  .blad-blok {
+  .afdruk-blad {
     break-inside: avoid;
     page-break-inside: avoid;
   }

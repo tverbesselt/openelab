@@ -237,3 +237,30 @@ Goed om te weten:
 
 - Schrijfwerk van vroeger heeft nog geen vervaldatum. Het blijft staan tot de cursist het opnieuw bewaart of de leraar het wist.
 - Met een sleutel van OpenAI (Beheer > OpenAI) en de schakelaar Schrijfassistent aan, kan een leraar één cursist of de hele klas laten samenvatten. De namen van cursisten gaan daarbij niet naar OpenAI, en de samenvatting wordt niet bewaard.
+
+## 12. Bijwerken naar versie 2.3
+
+Versie 2.3 brengt:
+
+- **Testers:** wat uit staat, kan openstaan voor enkele collega's of een proefklas.
+- **Moodle-koppeling via LTI 1.3** en oefeningen **op punten**, met de score in het cijferboek.
+- **Woordrace:** woorden leren in levels, op een circuit in 3D.
+- **Mijn oefeningen** en **Zelf maken** voor aangemelde cursisten.
+- **Foto's bij begrippen**, en woorden met een gedeelde vertaling tellen allebei goed.
+
+Draait jouw school al een vorige versie? Rol dan **eerst de regels** uit en daarna de app. Zonder de nieuwe regels mislukt bewaren in Beheer, en kunnen cursisten niets op hun account bewaren.
+
+1. **Rol de regels en het vervalbeleid uit:**
+
+   ```bash
+   npx firebase deploy --only firestore
+   ```
+
+2. **Rol de nieuwe app uit** (zie stap 5). Er zijn nieuwe pakketten: draai je zonder Docker, doe dan eerst `npm ci`.
+
+Er is geen script nodig: bestaand materiaal blijft zoals het is.
+
+Goed om te weten:
+
+- De nieuwe werkvormen en functies staan meteen aan. Wil je ze eerst uitproberen, zet ze dan uit onder Beheer en open ze voor testers.
+- De Moodle-koppeling blijft uit tot je de omgevingsvariabelen invult. Zie [MOODLE_KOPPELING.md](MOODLE_KOPPELING.md).

@@ -246,7 +246,7 @@ function Groep({
     const isLeraarAdres =
       instellingen.toegang.leraarDomeinen.length > 0
         ? bepaalRol(nieuw, instellingen.toegang) === "leraar"
-        : /^[^@s]+@[^@s]+.[^@s]+$/.test(nieuw);
+        : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nieuw);
     if (!isLeraarAdres) {
       onFout(`Geef het adres waarmee je collega zich als leraar aanmeldt, zoals naam@${leraarDomein}.`);
       return;

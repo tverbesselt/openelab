@@ -7,7 +7,7 @@
 
 **Didactisch onderbouwde digitale werkvormen, live klastools en oefenomgeving voor leraren en cursisten.** Gratis, zonder reclame en volledig open source (MIT).
 
-[Installeren](docs/INSTALLEREN.md) · [Beheer & huisstijl](docs/BEHEER.md) · [Onderzoek: zelf hosten op school](docs/ZELF_HOSTEN_ONDERZOEK.md) · [Architectuur](docs/ARCHITECTUUR.md) · [Wetenschappelijke basis](docs/WETENSCHAPPELIJKE_BASIS.md) · [Meehelpen](CONTRIBUTING.md)
+[Installeren](docs/INSTALLEREN.md) · [Beheer & huisstijl](docs/BEHEER.md) · [Onderzoek: zelf hosten op school](docs/ZELF_HOSTEN_ONDERZOEK.md) · [Moodle-koppeling](docs/MOODLE_KOPPELING.md) · [Architectuur](docs/ARCHITECTUUR.md) · [Wetenschappelijke basis](docs/WETENSCHAPPELIJKE_BASIS.md) · [Meehelpen](CONTRIBUTING.md)
 
 ---
 
@@ -30,16 +30,19 @@ Leraren denken in **lesfases** (*voorkennis activeren*, *inoefenen*, *begrip con
 | Lesfase / categorie | Werkvormen en functies |
 | --- | --- |
 | **Voorkennis activeren** | Live stemming (poll), woordwolk |
-| **Inoefenen** | Flashcards (met omkeren & voorlezen), woordtrainer (met uitspraak), paren koppelen, invulzinnen, zinnen bouwen, stappen in volgorde, sorteren, werkwoorden vervoegen, eindeloos rekenen |
+| **Inoefenen** | Flashcards (met omkeren, voorlezen en een taal per kant), woordtrainer (met uitspraak), **woordrace** (woorden leren in levels, van herkennen tot schrijven, op een circuit in 3D), paren koppelen, invulzinnen, zinnen bouwen, stappen in volgorde, sorteren, werkwoorden vervoegen, eindeloos rekenen |
 | **Begrip controleren** | Eenvoudige quiz (ook klassikaal, met tweede kans, foto/audio/video en vrije beelden uit Openverse), leestekst met vragen, open vraag met modelantwoord, **schrijfopdracht met procesweergave, klasoverzicht, optionele AI-schrijfassistent en AI-samenvatting voor de leraar**, escaperoom, **teken uit je geheugen** (individueel en klassikaal) |
 | **Afsluiten** | Exit ticket met didactische standaardvragen |
 | **Live in de klas** | Snelle vraag (A–D), begripsmeter (groen/oranje/rood), quizwedstrijd (rustig of met punten, teams, podium), gezamenlijk whiteboard, teken uit je geheugen op het digibord |
 | **Klastools** | Klastimer met opdrachten, namenkiezer, groepenmaker, opfrisronde uit vorige lessen, digibordscherm met lesdoelen, audio naar tekst* |
-| **Voor cursisten** | Gespreid herhalen, afdrukbare werkbladen en Cornell-notitiebladen, studeertips |
+| **Voor cursisten** | Gespreid herhalen, **Mijn oefeningen** (wat je opende of bewaarde, met je account), **Zelf maken** (eigen woordenlijsten), afdrukbare werkbladen en Cornell-notitiebladen, studeertips |
+| **Moodle** | Insluiten in een cursus, of koppelen via **LTI 1.3**: materiaal kiezen vanuit Moodle, meteen aangemeld, en een oefening **op punten** met de score in het cijferboek |
 
 \* *Inlezen* (teksten inspreken in de maakformulieren) en *Audio naar tekst* gebruiken Whisper van OpenAI met een eigen API-sleutel (in te stellen onder **Beheer > OpenAI**). De *schrijfassistent* bij een schrijfopdracht gebruikt een taalmodel op dezelfde sleutel; de leraar kiest per opdracht of hij mag helpen plannen, feedback geven of mee schrijven.
 
-Cursisten en leerlingen doen mee via een **code van zes tekens of QR-code** — zonder account en zonder app te installeren. Met een account onthoudt Open E-lab hun herhaalplanning.
+Cursisten en leerlingen doen mee via een **code van zes tekens of QR-code** — zonder account en zonder app te installeren. Met een account onthoudt Open E-lab hun herhaalplanning, hun oefeningen en hun voortgang in de woordrace.
+
+Bij flashcards, paren koppelen en de woordrace kan een begrip een **foto** krijgen. Delen twee woorden dezelfde vertaling, dan rekent Open E-lab ze allebei goed.
 
 Leraren ordenen materiaal in **persoonlijke mappen**, delen het met een **vakgroep** of met de schoolbibliotheek, en bewaren het als bestand. Beheerders richten **organisatiemappen (met submappen)** in.
 
@@ -51,6 +54,7 @@ Via de beheerpagina (`/beheer`) past een beheerder Open E-lab zonder code aan:
 
 - **Huisstijl:** eigen app-naam, naam van de school/organisatie, logo-upload (ook als tabbladicoon) en een eigen kleurschema. Uit elke gekozen hexkleur berekent Open E-lab automatisch een volledig palet dat voldoet aan WCAG AA-contrast.
 - **Werkvormen en functies:** schakel elke werkvorm of klastool per school aan of uit. Uitgeschakelde items verdwijnen uit menu's terwijl bestaand materiaal bewaard blijft.
+- **Testers:** zet open voor enkele collega's of een proefklas wat voor de rest nog uit staat.
 - **Didactische tips:** schakel tips voor leraren en studeertips voor cursisten afzonderlijk aan of uit.
 - **Toegang:** stel e-maildomeinen voor leraren en cursisten in (eventueel met een patroon als beide op hetzelfde domein zitten).
 - **OpenAI (optioneel):** voeg een OpenAI-sleutel toe voor inlezen, audio naar tekst en de schrijfassistent (alleen de server kan de sleutel lezen).
@@ -98,7 +102,7 @@ Dankzij de modulaire opslaglaag ([`src/lib/opslag/databank.ts`](src/lib/opslag/d
 
 ## Techniek & kwaliteit
 
-- **Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Firebase (Auth, Firestore, Storage) · lucide-react · qrcode
+- **Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Firebase (Auth, Firestore, Storage) · lucide-react · qrcode · three (circuit in 3D) · jose (LTI)
 - **Architectuur:** één registratiepunt per werkvorm (`src/werkvormen/`), één opslaglaag bovenop een databank-adapter (`src/lib/opslag/databank.ts`)
 - **Controles:** ESLint (`--max-warnings 0`), TypeScript strict check, unit-tests (Vitest), Firestore & Storage security-rule tests tegen de Firebase-emulator, en Playwright E2E-rooktests in GitHub Actions (`.github/workflows/ci.yml`).
 
@@ -122,4 +126,5 @@ Issues, suggesties en pull requests zijn van harte welkom — zeker voor nieuwe 
 
 - **Code:** [MIT-licentie](LICENSE)
 - **Oorsprong:** ontstaan uit de praktijk van GO! CVO Antwerpen en als open-sourceproject beschikbaar gemaakt voor elke school.
+- **Circuits in de woordrace:** de vorm komt uit [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, zie [de licentie](scripts/circuits/LICENTIE-f1-circuits.md)).
 - **Studeertips:** geschreven in eigen woorden, geïnspireerd op *Studeren met succes* (Tine Hoof, Tim Surma & Paul Kirschner, Thomas More, 2023, CC BY-NC-SA 4.0). Ze kunnen onder **Beheer > Didactische tips** worden uitgeschakeld.

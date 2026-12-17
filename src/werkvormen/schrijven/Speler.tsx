@@ -115,9 +115,9 @@ function Schrijfvlak({ oefeningId, opdracht, proef }: { oefeningId: string; opdr
   const [stand, setStand] = useState<Stand>({ soort: "stil" });
   const [bezig, setBezig] = useState(false);
   const [gesprek, setGesprek] = useState<Beurt[]>([]);
-  const { isAan } = useInstellingen();
+  const { magMeedoen } = useInstellingen();
   // Geen assistent als de leraar er geen koos, of als de beheerder hem uitzette.
-  const niveau = niveauVan(isAan("schrijfhulp") ? opdracht : null);
+  const niveau = niveauVan(magMeedoen("schrijfhulp") ? opdracht : null);
   const metAssistent = niveau.id !== "geen";
 
   const werk = useRef<Werk | null>(null);

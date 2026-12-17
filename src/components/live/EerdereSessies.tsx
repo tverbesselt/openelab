@@ -3,9 +3,12 @@
 import React, { useState } from "react";
 import { Download, Eye, Trash2 } from "lucide-react";
 import { opslag } from "@/lib/opslag";
+import { SESSIE_BEWAARDAGEN } from "@/lib/opslag/opslag";
 import { useGegevens } from "@/lib/gegevens";
 import { bestandsnaam, datumTijd, downloadCsv } from "@/lib/csv";
 import type { LiveSessie, LiveType, WedstrijdSpeler } from "@/lib/types";
+
+const DAG = 24 * 60 * 60 * 1000;
 
 const SOORT: Record<LiveType, string> = {
   poll: "Live poll",
@@ -16,6 +19,11 @@ const SOORT: Record<LiveType, string> = {
   bord: "Whiteboard",
   tekenen: "Teken uit je geheugen",
 };
+
+function dagenOver(gestartOp: string): number {
+  const weg = new Date(gestartOp).getTime() + SESSIE_BEWAARDAGEN * DAG;
+  return Math.max(0, Math.ceil((weg - Date.now()) / DAG));
+}
 
 /** De spelers van een wedstrijd, één keer opgehaald via de luisteraar van het bord. */
 function haalSpelers(code: string): Promise<WedstrijdSpeler[]> {
@@ -33,8 +41,8 @@ function haalSpelers(code: string): Promise<WedstrijdSpeler[]> {
 }
 
 /**
- * De eerdere sessies van deze leraar: om het resultaat opnieuw te tonen, te bewaren of weg
- * te halen. Een sessie blijft staan tot de leraar ze weghaalt.
+ * De sessies van de voorbije weken: om het resultaat opnieuw te tonen, te bewaren of weg te
+ * halen. Na dertig dagen verdwijnen ze vanzelf, met alles wat cursisten instuurden.
  */
 export function EerdereSessies({
   hostId,
@@ -93,8 +101,8 @@ export function EerdereSessies({
         Eerdere sessies
       </h2>
       <p className="text-xs text-slate-500 mb-3">
-        Toon het resultaat opnieuw of bewaar het. Haal weg wat je niet meer nodig hebt: dan
-        verdwijnt ook wat cursisten instuurden.
+        Een sessie blijft {SESSIE_BEWAARDAGEN} dagen bewaard. Toon het resultaat opnieuw, of
+        bewaar het voor je ze kwijt bent.
       </p>
 
       {fout && (
@@ -105,6 +113,7 @@ export function EerdereSessies({
 
       <ul className="divide-y divide-slate-200 border border-slate-200 rounded-2xl bg-white">
         {getoond.map((sessie) => {
+          const over = dagenOver(sessie.gestartOp);
           return (
             <li key={sessie.code} className="flex flex-wrap items-center gap-2 px-4 py-3">
               <span className="min-w-0 flex-1">
@@ -113,7 +122,7 @@ export function EerdereSessies({
                 </span>
                 <span className="block text-xs text-slate-600">
                   {SOORT[sessie.type]} · {datumTijd(sessie.gestartOp)}
-                  {sessie.status === "actief" && " · loopt nog"}
+                  {sessie.status === "actief" && " · loopt nog"} · nog {over} {over === 1 ? "dag" : "dagen"}
                 </span>
               </span>
 

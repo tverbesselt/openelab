@@ -15,7 +15,7 @@ Dit document geeft ontwikkelaars en ICT-coördinatoren een snel overzicht van ho
 │ Opslaglaag (src/lib/opslag/) │ Serverroutes (src/app/api)│
 │ opslag.ts → Databank (6 fns) │ /api/inlezen (Whisper)    │
 │  ├─ firestore.ts (productie) │ /api/beelden (Openverse)  │
-│  └─ lokaal.ts    (demomodus) │                           │
+│  └─ lokaal.ts    (demomodus) │ /api/lti     (Moodle)     │
 └──────────────────────────────┴───────────────────────────┘
 ```
 
@@ -32,7 +32,7 @@ Elke werkvorm heeft een eigen map onder `src/werkvormen/<type>/` met:
 
 ## 2. Opslaglaag en Databank-adapter (`src/lib/opslag/`)
 
-Alle 38 opslagmethodes van de applicatie (oefeningen, mappen, codes, live-sessies, bordkaartjes, tekeningen, herhalingen) staan op één plek in `src/lib/opslag/opslag.ts`.
+Alle opslagmethodes van de applicatie (oefeningen, mappen, codes, live-sessies, bordkaartjes, tekeningen, herhalingen) staan op één plek in `src/lib/opslag/opslag.ts`.
 
 Die laag praat uitsluitend tegen de kleine interface `Databank` in [`src/lib/opslag/databank.ts`](../src/lib/opslag/databank.ts) met slechts **6 methodes**:
 
@@ -55,6 +55,8 @@ Een live-sessie en alles eronder krijgt een vervaldatum van 30 dagen (`SESSIE_BE
 
 Materiaal heeft drie zichtbaarheden: `prive`, `groep` (met `groepId`, een document in `vakgroepen`) en `organisatie`. Een vakgroep is een lijst van aanmeldadressen; de regels geven het materiaal van een groep alleen aan haar leden. Wat een leraar voor zichzelf bewaart (klaslijst, digibord), staat in `leraren/{uid}/bewaard/{naam}` en loopt via `src/lib/eigenBewaard.ts`, met een kopie in de browser. `src/lib/uitwisselen.ts` zet materiaal om naar een bestand en terug.
 
+Wat een aangemelde cursist bewaart, staat onder `cursisten/{uid}`: `plank` (geopende en bewaarde oefeningen), `gevolgd` (mappen) en `lijsten` (eigen woordenlijsten). Alleen die cursist kan erbij.
+
 Pagina's halen gegevens op met `useGegevens(sleutel, haal)` uit `src/lib/gegevens.ts`, of met de hooks die erop bouwen in `src/lib/opslag/index.ts` (`useMateriaal`, `useEigenOefeningen`, `useHerhalingen`, `useOefening`). Dat geeft elke pagina dezelfde laad- en fouttoestand en een geheugen per tabblad: dezelfde vraag gaat één keer de deur uit. Na een minuut, of zodra de app iets wegschreef dat de sleutel raakt, haalt de volgende pagina het opnieuw op. Afmelden wist het geheugen.
 
 ## 3. Beveiliging en identiteit
@@ -62,6 +64,8 @@ Pagina's halen gegevens op met `useGegevens(sleutel, haal)` uit `src/lib/gegeven
 - **Client:** `src/lib/auth/AuthProvider.tsx` en `src/lib/auth/account.ts` bepalen de rol (`leraar` of `cursist`) op basis van `instellingen/app.toegang` en `beheerders/{email}`.
 - **Databank & opslag:** `firestore.rules` en `storage.rules` dwingen exact dezelfde toegangsregels af aan de serverzijde van Firebase.
 - **API-routes:** `src/lib/server/leraar.ts` verifieert het Firebase ID-token bij Google en leest daarna `instellingen/app` en `beheerders/{email}` via de Firestore REST-API met het token van de gebruiker zelf.
+- **Testers:** `testers/{email}` zegt wie wat uit staat toch al mag gebruiken. `isAan()` uit `useInstellingen()` houdt rekening met de aangemelde tester. `magMeedoen()` geldt voor wie een oefening opent: cursisten van een tester hebben geen account.
+- **Moodle:** `src/lib/server/lti.ts` en `src/lib/lti/` regelen het aanmelden via LTI 1.3. De rol komt ook dan uit Beheer > Toegang. Zie [MOODLE_KOPPELING.md](MOODLE_KOPPELING.md).
 
 ## 4. Huisstijl en instellingen
 

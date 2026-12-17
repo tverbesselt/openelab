@@ -179,9 +179,10 @@ function LiveInhoud() {
     setFout("");
     if (eerder.type === "tekenen") {
       // De tekeningen horen bij de reeks: zonder de reeks valt er niets te vergelijken.
-      const ex = eerder.oefeningId ? await opslag.oefening(eerder.oefeningId).catch(() => null) : null;
+      const ex = eerder.oefeningId ? await haalOp(eerder.oefeningId) : null;
       if (ex?.type !== "tekenen") {
-        setFout("De reeks van deze sessie bestaat niet meer.");
+        // Bestaat de reeks niet meer, dan zei haalOp dat al; hier de gevallen waar die zweeg.
+        if (!eerder.oefeningId || ex) setFout("De reeks van deze sessie bestaat niet meer.");
         return;
       }
       setTekenReeks(ex);

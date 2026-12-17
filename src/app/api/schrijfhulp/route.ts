@@ -56,10 +56,15 @@ async function opdrachtVan(oefeningId: string): Promise<Toegang> {
     return { fout: fout(403, "Bij deze opdracht is er geen assistent.") };
   }
 
-  // Wat de beheerder uitzette, werkt niet.
-  const waarde: unknown = instellingen.exists ? instellingen.get("uit") : null;
-  const uit: unknown[] = Array.isArray(waarde) ? waarde : [];
-  if (["schrijven", "schrijfhulp"].some((f) => uit.includes(f))) {
+  // Wat de beheerder uitzette, werkt niet. Wat open staat voor testers, wel: een tester
+  // probeert het uit met zijn cursisten, en die hebben geen account.
+  const lijst = (veld: string): unknown[] => {
+    const waarde: unknown = instellingen.exists ? instellingen.get(veld) : null;
+    return Array.isArray(waarde) ? waarde : [];
+  };
+  const uit = lijst("uit");
+  const test = lijst("test");
+  if (["schrijven", "schrijfhulp"].some((f) => uit.includes(f) && !test.includes(f))) {
     return { fout: fout(403, "De assistent staat uit.") };
   }
 
