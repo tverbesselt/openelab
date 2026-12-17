@@ -555,7 +555,7 @@ export default function MapPagina() {
         <p className="text-sm text-slate-500 mt-1 flex items-center gap-1.5">
           {isOrgMap && <Building2 className="w-3.5 h-3.5 shrink-0" />}
           {inhoud.length} {inhoud.length === 1 ? "oefening" : "oefeningen"} · map van{" "}
-          {isOrgMap ? "de organisatie" : map.creatorName}
+          {isOrgMap ? "de school" : map.creatorName}
         </p>
         {map.description && wijzigNaam === null && (
           <p className="text-sm text-slate-600 mt-2 leading-relaxed whitespace-pre-line">{map.description}</p>

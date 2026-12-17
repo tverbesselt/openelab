@@ -169,7 +169,7 @@ export const ZICHTBAARHEID: Record<
     icon: Users,
   },
   organisatie: {
-    label: "de hele school",
+    label: "De hele school",
     kort: "gedeeld",
     uitleg: "Elke leraar vindt dit in de bibliotheek en kan er een kopie van maken.",
     icon: Building2,

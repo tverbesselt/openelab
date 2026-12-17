@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
+import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { useOefening } from "@/lib/opslag";
 import { WERKVORMEN } from "@/lib/labels";
 import { WerkvormAfdruk } from "@/werkvormen/Weergave";
@@ -30,6 +31,7 @@ function AfdrukkenPaginaInhoud() {
   const id = params.id as string;
 
   const { data: oefening, laden, fout } = useOefening(id);
+  const { instellingen } = useInstellingen();
   const [metAntwoorden, setMetAntwoorden] = useState(false);
   // Een leeg notitieblad met de titel van deze oefening als lesonderwerp.
   const [cornell, setCornell] = useState(false);
@@ -110,7 +112,7 @@ function AfdrukkenPaginaInhoud() {
         Kies in het afdrukvenster staand papier en schaal 100%.{" "}
         {cornell
           ? "Het notitieblad heeft rechts plaats voor notities en links voor kernwoorden en vragen. Dek later de rechterkolom af en test jezelf."
-          : "Het werkblad is opgemaakt volgens de schrijfwijzer: links uitgelijnd, geen cursief, invullen op lijntjes."}
+          : "Het werkblad is rustig opgemaakt: links uitgelijnd, geen cursief, invullen op lijntjes."}
       </p>
 
       {cornell && <CornellBlad titel={oefening.title} />}
@@ -119,7 +121,7 @@ function AfdrukkenPaginaInhoud() {
       {!cornell && (
       <article className="bg-white text-black p-8 sm:p-10 rounded-2xl border border-slate-200 print:border-0 print:p-0 print:rounded-none leading-relaxed">
         <header className="mb-8 pb-4 border-b border-black">
-          <p className="text-sm font-bold">de organisatie</p>
+          <p className="text-sm font-bold">{instellingen.organisatie || instellingen.naam}</p>
           <h1 className="text-2xl font-extrabold mt-1">{oefening.title}</h1>
           <p className="text-sm mt-1">
             {WERKVORMEN[oefening.type].label}
@@ -135,7 +137,7 @@ function AfdrukkenPaginaInhoud() {
         <WerkvormAfdruk oefening={oefening} metAntwoorden={metAntwoorden} />
 
         <footer className="mt-10 pt-3 border-t border-black text-xs">
-          Open E-lab — de organisatie. Online oefenen met code {oefening.shareCode}.
+          {instellingen.organisatie ? `${instellingen.naam} — ${instellingen.organisatie}` : instellingen.naam}. Online oefenen met code {oefening.shareCode}.
         </footer>
       </article>
       )}
