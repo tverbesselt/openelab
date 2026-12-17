@@ -586,6 +586,15 @@ describe("resultaten en herhalen", () => {
     expect(await opslag.herhalingen("cursist-1")).toEqual([{ id: "kaart-1", interval: 3 }]);
     expect(await opslag.herhalingen("cursist-2")).toEqual([]);
   });
+
+  it("houdt de voortgang in een Woordrace bij per gebruiker en per race", async () => {
+    expect(await opslag.raceVoortgang("cursist-1", "race-1")).toBeNull();
+    await opslag.bewaarRaceVoortgang("cursist-1", "race-1", { stand: { "rw-1": 2 } });
+    await opslag.bewaarRaceVoortgang("cursist-1", "race-1", { piloot: "vos", stand: { "rw-1": 5 } });
+    expect(await opslag.raceVoortgang("cursist-1", "race-1")).toEqual({ piloot: "vos", stand: { "rw-1": 5 } });
+    expect(await opslag.raceVoortgang("cursist-1", "race-2")).toBeNull();
+    expect(await opslag.raceVoortgang("cursist-2", "race-1")).toBeNull();
+  });
 });
 
 describe("het voorbeeldmateriaal van de demo", () => {

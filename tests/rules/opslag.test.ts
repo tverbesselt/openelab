@@ -241,6 +241,15 @@ describe("materiaal", () => {
     expect(await cursist.herhalingen(UID.cursist)).toMatchObject([{ id: "o1_k1", doos: 3 }]);
     await expect(als("leraar").herhalingen(UID.cursist)).rejects.toThrow();
   });
+
+  it("de voortgang in een Woordrace blijft van de cursist zelf", async () => {
+    const cursist = als("cursist");
+    expect(await cursist.raceVoortgang(UID.cursist, "race-1")).toBeNull();
+    await cursist.bewaarRaceVoortgang(UID.cursist, "race-1", { stand: { "rw-1": 2 } });
+    await cursist.bewaarRaceVoortgang(UID.cursist, "race-1", { piloot: "vos", stand: { "rw-1": 3 } });
+    expect(await cursist.raceVoortgang(UID.cursist, "race-1")).toEqual({ piloot: "vos", stand: { "rw-1": 3 } });
+    await expect(als("leraar").raceVoortgang(UID.cursist, "race-1")).rejects.toThrow();
+  });
 });
 
 describe("vakgroepen en eigen instellingen", () => {

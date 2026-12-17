@@ -709,6 +709,22 @@ service cloud.firestore {
         && tekst(request.resource.data.bijgewerkt, 40);
     }
 
+    /* ── Woordrace: de eigen voortgang, op elk toestel ───────────────────── */
+
+    // Eén document per race. `stand` zegt per woord de trede op de ladder; een race telt
+    // hoogstens 300 woorden. Alleen de cursist zelf leest en schrijft: de leraar ziet dit niet.
+    match /racevoortgang/{gebruiker}/items/{oefeningId} {
+      allow read, delete: if aangemeld() && request.auth.uid == gebruiker;
+      allow create, update: if aangemeld()
+        && request.auth.uid == gebruiker
+        && request.resource.data.keys().hasOnly(['oefeningId', 'piloot', 'stand', 'bijgewerkt'])
+        && request.resource.data.oefeningId == oefeningId
+        && (!('piloot' in request.resource.data) || tekst(request.resource.data.piloot, 40))
+        && request.resource.data.stand is map
+        && request.resource.data.stand.size() <= 300
+        && tekst(request.resource.data.bijgewerkt, 40);
+    }
+
     /* ── Al de rest: dicht ───────────────────────────────────────────────── */
 
     match /{document=**} {

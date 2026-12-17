@@ -20,7 +20,7 @@ describe("het register", () => {
     for (const [sleutel, werkvorm] of Object.entries(WERKVORMEN)) {
       expect(werkvorm.id).toBe(sleutel);
     }
-    expect(WERKVORM_LIJST).toHaveLength(21);
+    expect(WERKVORM_LIJST).toHaveLength(22);
   });
 
   it("geeft elke werkvorm voor cursisten een speler en een werkblad", () => {
@@ -38,6 +38,7 @@ describe("het register", () => {
         [
           "flashcard",
           "wordtrainer",
+          "race",
           "matching",
           "fillblank",
           "zinbouwen",
@@ -66,6 +67,7 @@ describe("het register", () => {
       "poll",
       "wordcloud",
       "tekenen",
+      "race",
       "fillblank",
       "zinbouwen",
       "volgorde",
@@ -84,8 +86,8 @@ describe("het register", () => {
 
 describe("het voorbeeldmateriaal", () => {
   it("komt uit de mappen van de werkvormen en dekt elk oefeningstype", () => {
-    expect(INITIAL_EXERCISES).toHaveLength(18);
-    expect(new Set(INITIAL_EXERCISES.map((ex) => ex.id)).size).toBe(18);
+    expect(INITIAL_EXERCISES).toHaveLength(19);
+    expect(new Set(INITIAL_EXERCISES.map((ex) => ex.id)).size).toBe(19);
     const types = new Set(INITIAL_EXERCISES.map((ex) => ex.type));
     const oefeningTypes = WERKVORM_LIJST.filter((w) => w.lesfase !== "facilitate").map((w) => w.id);
     for (const type of oefeningTypes) {
@@ -110,7 +112,7 @@ describe("het voorbeeldmateriaal", () => {
 
   it("zet voor de demo ook de codes en de maker klaar", async () => {
     const zaad = await voorbeeldmateriaal();
-    expect(Object.keys(zaad.oefeningen)).toHaveLength(18);
+    expect(Object.keys(zaad.oefeningen)).toHaveLength(19);
     expect(zaad.codes.NT2SET).toMatchObject({ soort: "map", doelId: "set-nt2-pakket" });
     for (const ex of INITIAL_EXERCISES) {
       expect(zaad.codes[ex.shareCode.toUpperCase()], ex.id).toMatchObject({ soort: "oefening", doelId: ex.id });
@@ -159,7 +161,7 @@ describe("klassikaal starten", () => {
 describe("de keuzes op de maakpagina", () => {
   it("houdt de groepen en hun volgorde", () => {
     expect(KEUZES.map((groep) => [groep.titel, groep.vormen.map((v) => v.id)])).toEqual([
-      ["Inoefenen", ["begrippen", "fillblank", "zinbouwen", "volgorde", "sorteren", "werkwoorden", "rekenen"]],
+      ["Inoefenen", ["begrippen", "race", "fillblank", "zinbouwen", "volgorde", "sorteren", "werkwoorden", "rekenen"]],
       ["Begrip controleren", ["quiz", "lezen", "openvraag", "escaperoom", "schrijven"]],
       ["Afsluiten en reflecteren", ["exitticket"]],
       ["Klassikaal op het digibord", ["poll", "wordcloud", "tekenen"]],

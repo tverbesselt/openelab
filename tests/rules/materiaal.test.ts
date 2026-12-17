@@ -479,6 +479,39 @@ describe("gespreid herhalen", () => {
   });
 });
 
+describe("de voortgang in een Woordrace", () => {
+  const stand = { oefeningId: "race-1", piloot: "vos", stand: { "rw-1": 3, "rw-2": 5 }, bijgewerkt: NU };
+  const pad = `racevoortgang/${UID.cursist}/items`;
+
+  it("blijft van de cursist zelf; ook de leraar leest ze niet", async () => {
+    const eigen = db(omgeving, "cursist");
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), stand));
+    await assertSucceeds(getDoc(doc(eigen, pad, "race-1")));
+    // Nog niet gereden: lezen mag, er staat gewoon niets.
+    await assertSucceeds(getDoc(doc(eigen, pad, "race-2")));
+    await assertFails(getDoc(doc(db(omgeving, "leraar"), pad, "race-1")));
+    await assertFails(setDoc(doc(db(omgeving, "leraar"), pad, "race-1"), stand));
+    await assertFails(setDoc(doc(db(omgeving, "anoniem"), "racevoortgang/iemand/items", "race-1"), stand));
+  });
+
+  it("mag zonder piloot, maar niet met iets anders erbij of onder een ander id", async () => {
+    const eigen = db(omgeving, "cursist");
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- de piloot is nog niet gekozen
+    const { piloot, ...zonderPiloot } = stand;
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), zonderPiloot));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), { ...stand, punten: 10 }));
+    await assertFails(setDoc(doc(eigen, pad, "race-9"), stand));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), { ...stand, stand: "alles" }));
+  });
+
+  it("houdt de stand op hoogstens 300 woorden", async () => {
+    const eigen = db(omgeving, "cursist");
+    const woorden = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`rw-${i}`, 1]));
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), { ...stand, stand: woorden(300) }));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), { ...stand, stand: woorden(301) }));
+  });
+});
+
 describe("al de rest", () => {
   it("een onbekende collectie is dicht, ook voor een beheerder", async () => {
     await maakBeheerder(omgeving);

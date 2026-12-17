@@ -4,6 +4,7 @@ import {
   BordItem,
   Exercise,
   Herhaling,
+  RaceVoortgang,
   Inzending,
   Lesmap,
   LiveAntwoord,
@@ -224,6 +225,12 @@ export interface Opslag {
   bewaarHerhaling(gebruikerId: string, herhaling: Herhaling): Promise<void>;
   /** Meerdere tegelijk, bijvoorbeeld alle vragen van een quiz die net af is. */
   bewaarHerhalingen(gebruikerId: string, herhalingen: Herhaling[]): Promise<void>;
+
+  /* Woordrace: hoe ver een aangemelde cursist staat, op elk toestel hetzelfde */
+
+  /** Null zolang deze persoon de race nog niet reed. */
+  raceVoortgang(gebruikerId: string, oefeningId: string): Promise<RaceVoortgang | null>;
+  bewaarRaceVoortgang(gebruikerId: string, oefeningId: string, voortgang: RaceVoortgang): Promise<void>;
 }
 
 /** Wat een leraar voor zichzelf bewaart. */

@@ -39,13 +39,14 @@ export interface KaartTalen {
  * In welke taal klinkt elke kant van een herhaalkaart? Dat hangt af van de oefening waar
  * ze uit komt, niet van de herhaalpagina: daar staan kaarten uit verschillende oefeningen
  * door elkaar.
- *  - Een begrippenlijst (flashcards, matching, woorden): het begrip in de taal van de
+ *  - Een begrippenlijst (flashcards, matching, woorden) of een Woordrace: het begrip in de taal van de
  *    oefening, de betekenis in de taal die de leraar ervoor koos, anders Nederlands.
  *  - Elke andere werkvorm: vraag en antwoord staan in dezelfde taal, die van de oefening.
  */
 export function talenVoorHerhaling(ex: Exercise): KaartTalen {
   const taal = ex.didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
-  if (isBegrippenType(ex.type)) {
+  // Een Woordrace heeft net als een begrippenlijst twee talen: één per kant.
+  if (isBegrippenType(ex.type) || ex.type === "race") {
     return { voorkant: taal, achterkant: ex.didacticConfig?.betekenisTaal ?? STANDAARD_TAAL };
   }
   return { voorkant: taal, achterkant: taal };

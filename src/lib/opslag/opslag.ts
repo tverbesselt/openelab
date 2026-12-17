@@ -4,6 +4,7 @@ import type {
   Exercise,
   OefeningKort,
   Herhaling,
+  RaceVoortgang,
   Inzending,
   Lesmap,
   LiveAntwoord,
@@ -48,6 +49,7 @@ import type { Opslag, CodeDoel } from "./types";
  *   sessies/{pincode}/bord/{id}              whiteboard: één kaartje per document
  *   sessies/{pincode}/tekeningen/{apparaat}_{nr}  teken uit je geheugen: één tekening per opdracht
  *   herhalingen/{uid}/items/{id}    de eigen herhaalplanning van een cursist
+ *   racevoortgang/{uid}/items/{oefening}  hoe ver een cursist staat in een Woordrace
  *
  * Dat een toestel maar één keer stemt, of dat een bord gesloten is, bewaakt de databank:
  * bij Firestore de regels, in de demomodus lokaleRegels.ts.
@@ -59,6 +61,7 @@ const MAPPEN = "mappen";
 const CODES = "codes";
 const SESSIES = "sessies";
 const HERHALINGEN = "herhalingen";
+const RACEVOORTGANG = "racevoortgang";
 const BEHEERDERS = "beheerders";
 const TESTERS = "testers";
 const VAKGROEPEN = "vakgroepen";
@@ -718,6 +721,30 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
           )
         );
       }
+    },
+
+    /* Woordrace */
+
+    async raceVoortgang(gebruikerId, oefeningId) {
+      const ruw = await db.lees<Partial<RaceVoortgang>>(`${RACEVOORTGANG}/${gebruikerId}/items/${oefeningId}`);
+      if (!ruw) return null;
+      return {
+        ...(typeof ruw.piloot === "string" && ruw.piloot ? { piloot: ruw.piloot } : {}),
+        stand: ruw.stand && typeof ruw.stand === "object" ? ruw.stand : {},
+      };
+    },
+
+    async bewaarRaceVoortgang(gebruikerId, oefeningId, voortgang) {
+      await db.schrijf({
+        soort: "zet",
+        pad: `${RACEVOORTGANG}/${gebruikerId}/items/${oefeningId}`,
+        data: {
+          oefeningId,
+          ...(voortgang.piloot ? { piloot: voortgang.piloot } : {}),
+          stand: voortgang.stand,
+          bijgewerkt: new Date().toISOString(),
+        },
+      });
     },
   };
 }

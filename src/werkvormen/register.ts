@@ -8,6 +8,7 @@ import { wordcloud } from "./wordcloud";
 import { tekenen } from "./tekenen";
 import { flashcard } from "./flashcard";
 import { wordtrainer } from "./wordtrainer";
+import { race } from "./race";
 import { matching } from "./matching";
 import { fillblank } from "./fillblank";
 import { zinbouwen } from "./zinbouwen";
@@ -45,6 +46,7 @@ export const WERKVORMEN: { [T in ExerciseType]: Werkvorm<T> } = {
   tekenen,
   flashcard,
   wordtrainer,
+  race,
   matching,
   fillblank,
   zinbouwen,

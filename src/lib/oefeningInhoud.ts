@@ -15,6 +15,7 @@ const LEEG: { [T in ExerciseType]: () => InhoudPerType[T] } = {
   quiz: () => ({ questions: [] }),
   matching: () => ({ matchingPairs: [] }),
   wordtrainer: () => ({ wordTrainerItems: [] }),
+  race: () => ({ race: { woorden: [], perLevel: 10, spelling: "soepel" } }),
   fillblank: () => ({ fillBlanks: [] }),
   zinbouwen: () => ({ ordenItems: [] }),
   volgorde: () => ({ ordenItems: [] }),

@@ -139,10 +139,12 @@ export default function OefenPage() {
   const speelKlassikaal =
     isLeraar && start && !isKlassikaal(exercise) && isAan(start.functie) ? start.href : null;
   const metKaarten = exercise.type === "flashcard" || exercise.type === "wordtrainer";
+  // Een Woordrace plant een woord zelf in zodra het de hele ladder gehad heeft.
+  const isRace = exercise.type === "race";
   // Een quiz plant haar vragen zelf in zodra ze af is; bij de andere werkvormen kiest de cursist.
   const metVragen = exercise.type === "quiz" || exercise.type === "lezen";
   const kanHerhalen =
-    herhalenAan && !!gebruikerId && !metKaarten && herhaalbareIds(exercise).length > 0;
+    herhalenAan && !!gebruikerId && !metKaarten && !isRace && herhaalbareIds(exercise).length > 0;
   // Eén zin onder de speler: waarom je het zo doet.
   const tip = WERKVORMEN[exercise.type].tip;
 
@@ -261,6 +263,17 @@ export default function OefenPage() {
             {volgendeKeer
               ? `We onthouden wat je wist. Deze kaart komt ${datumInWoorden(volgendeKeer)} terug op je startpagina. Een kaart die je drie keer in aparte beurten wist, komt pas na weken terug.`
               : "We onthouden wat je wist, zodat je kaarten op het juiste moment terugkomen op je startpagina: wat je niet wist morgen al, wat je wist pas na dagen."}
+          </span>
+        </p>
+      )}
+
+      {isRace && gebruikerId && herhalenAan && (
+        <p className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2" role="status">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            {volgendeKeer
+              ? `Dat woord ken je nu. Het komt ${datumInWoorden(volgendeKeer)} terug bij Herhalen op je startpagina, en daarna telkens wat later.`
+              : "Een woord dat je helemaal kent, komt later terug bij Herhalen op je startpagina: morgen een eerste keer, daarna telkens wat later."}
           </span>
         </p>
       )}

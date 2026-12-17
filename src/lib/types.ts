@@ -19,6 +19,7 @@ export type ExerciseType =
   | 'quiz'
   | 'matching'
   | 'wordtrainer'
+  | 'race'
   | 'fillblank'
   | 'zinbouwen'
   | 'volgorde'
@@ -305,6 +306,42 @@ export interface Schrijfopdracht {
 /** Hoeveel een AI-assistent mag helpen bij een schrijfopdracht. */
 export type AiNiveau = "geen" | "plannen" | "feedback" | "partner";
 
+/** Eén woord in een Woordrace: `a` in de eerste taal, `b` in de tweede. */
+export interface RaceWoord {
+  id: string;
+  a: string;
+  b: string;
+}
+
+/**
+ * Een Woordrace: een lange woordenlijst, opgedeeld in levels. Per level klimt elk woord een
+ * ladder van herkennen naar zelf schrijven, in beide richtingen; zie src/werkvormen/race.
+ * De twee talen staan in didacticConfig (spraakTaal voor `a`, betekenisTaal voor `b`).
+ */
+export interface Woordrace {
+  woorden: RaceWoord[];
+  /** Hoeveel woorden in één level (circuit). */
+  perLevel: number;
+  /** "exact": elke letter en elk accent telt. "soepel": in de buurt is genoeg. */
+  spelling: "exact" | "soepel";
+  /**
+   * Op welk circuit gereden wordt: het id van één circuit, of niets voor automatisch (elk
+   * level het volgende circuit uit de lijst). Zie src/werkvormen/race/circuits.ts.
+   */
+  circuit?: string;
+}
+
+/**
+ * Hoe ver iemand staat in een Woordrace. Op het toestel voor wie anoniem oefent; wie
+ * aangemeld is, vindt het ook op zijn account terug (racevoortgang/{uid}/items/{oefening}).
+ */
+export interface RaceVoortgang {
+  /** De gekozen piloot; leeg zolang de cursist niet koos. */
+  piloot?: string;
+  /** Per woord de trede op de ladder: 0 tot en met 3 (gekend). */
+  stand: Record<string, number>;
+}
+
 /**
  * Wat er in `content` zit, per werkvorm. Elke werkvorm heeft alleen zijn eigen velden, en
  * die zijn verplicht: wie `content.questions` leest, moet eerst weten dat het een quiz of
@@ -316,6 +353,7 @@ export interface InhoudPerType {
   quiz: { questions: QuizQuestion[] };
   matching: { matchingPairs: MatchingPair[] };
   wordtrainer: { wordTrainerItems: WordTrainerItem[] };
+  race: { race: Woordrace };
   fillblank: { fillBlanks: FillBlankItem[] };
   /** Rijen die in de juiste volgorde moeten komen. */
   zinbouwen: { ordenItems: OrdenItem[] };
