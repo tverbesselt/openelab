@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { MatchingPair } from "@/lib/types";
 import { CheckCircle2, RefreshCw } from "lucide-react";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 
 interface MatchingPlayerProps {
   pairs: MatchingPair[];
@@ -16,6 +17,10 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
   const [gekozenRechts, setGekozenRechts] = useState<string | null>(null);
   const [gevonden, setGevonden] = useState<string[]>([]);
   const [foutePoging, setFoutePoging] = useState(false);
+  // Paren die niet meteen lukten: het begrip dat de cursist eerst aanklikte, kreeg eerst een
+  // verkeerde partner. Op punten telt alleen wat in één keer goed ging.
+  const [gemist, setGemist] = useState<string[]>([]);
+  const punten = usePunten();
 
   const schud = () => {
     setLinks(pairs.map((p) => ({ id: p.id, text: p.left })).sort(() => 0.5 - Math.random()));
@@ -24,12 +29,17 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
 
   useEffect(schud, [pairs]);
 
-  const controleer = (linkerId: string, rechterId: string) => {
+  const controleer = (linkerId: string, rechterId: string, eerst: string) => {
     if (linkerId === rechterId) {
-      setGevonden((prev) => [...prev, linkerId]);
+      const nu = [...gevonden, linkerId];
+      setGevonden(nu);
+      if (nu.length === pairs.length) {
+        punten.meld(pairs.filter((p) => !gemist.includes(p.id)).length, pairs.length);
+      }
       setGekozenLinks(null);
       setGekozenRechts(null);
     } else {
+      if (!gemist.includes(eerst)) setGemist([...gemist, eerst]);
       setFoutePoging(true);
       setTimeout(() => {
         setGekozenLinks(null);
@@ -42,13 +52,13 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
   const klikLinks = (id: string) => {
     if (gevonden.includes(id)) return;
     setGekozenLinks(id);
-    if (gekozenRechts) controleer(id, gekozenRechts);
+    if (gekozenRechts) controleer(id, gekozenRechts, gekozenRechts);
   };
 
   const klikRechts = (id: string) => {
     if (gevonden.includes(id)) return;
     setGekozenRechts(id);
-    if (gekozenLinks) controleer(gekozenLinks, id);
+    if (gekozenLinks) controleer(gekozenLinks, id, gekozenLinks);
   };
 
   const allesGevonden = pairs.length > 0 && gevonden.length === pairs.length;
@@ -59,11 +69,17 @@ export function MatchingPlayer({ pairs }: MatchingPlayerProps) {
         <CheckCircle2 className="w-10 h-10 text-merk mx-auto mb-3" />
         <h3 className="text-xl font-extrabold text-merk-900 mb-1">Alles gekoppeld</h3>
         <p className="text-sm text-slate-600 mb-6">
-          Je vond alle {pairs.length} paren. Doe het gerust nog eens — herhalen helpt.
+          Je vond alle {pairs.length} paren
+          {punten.keuze ? `, ${pairs.length - gemist.length} meteen juist` : ""}. Doe het
+          gerust nog eens — herhalen helpt.
         </p>
+        <PuntenRegel
+          uitleg="Een paar telt als je het in één keer juist koppelde."
+        />
         <button
           onClick={() => {
             setGevonden([]);
+            setGemist([]);
             setGekozenLinks(null);
             setGekozenRechts(null);
             schud();

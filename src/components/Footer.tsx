@@ -13,7 +13,7 @@ export function Footer() {
   const klastools = isAan("timer") || isAan("randomizer") || isAan("groupmaker") || isAan("audiotekst");
 
   return (
-    <footer className="niet-afdrukken mt-16 border-t border-slate-200 bg-white/60 py-8">
+    <footer className="niet-afdrukken verberg-inbed mt-16 border-t border-slate-200 bg-white/60 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">

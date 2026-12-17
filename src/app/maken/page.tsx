@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { STANDAARD_TAAL } from "@/lib/spraak";
 import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Zichtbaarheid } from "@/lib/types";
+import { Exercise, Puntenkeuze, Zichtbaarheid } from "@/lib/types";
 import { alsDeling, eigenMappen } from "@/lib/labels";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { ALLE_VORMEN, KEUZES, OUDE_NAMEN } from "@/components/maken/keuzes";
@@ -16,6 +16,8 @@ import { VindbaarheidVelden } from "@/components/maken/VindbaarheidVelden";
 import { LEGE_VINDBAARHEID, bekendeVakken, metVindbaarheid } from "@/lib/vindbaarheid";
 import { TaalKiezer } from "@/components/maken/TaalKiezer";
 import { Stap } from "@/components/maken/Stap";
+import { PuntenKiezer } from "@/components/maken/PuntenKiezer";
+import { kanOpPunten } from "@/werkvormen/register";
 import type { VormProps } from "@/werkvormen/soorten";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 
@@ -69,6 +71,11 @@ export default function MakenPagina() {
   // Taal van de voorleesknop. Alleen zinvol bij materiaal dat voorgelezen wordt.
   const [spraakTaal, setSpraakTaal] = useState(STANDAARD_TAAL);
 
+  // Op punten: standaard niet. Geldt voor elke gemaakte oefening die zichzelf verbetert.
+  const [punten, setPunten] = useState<Puntenkeuze | null>(null);
+  const gekozen = ALLE_VORMEN.find((v) => v.id === modus);
+  const metPunten = isAan("punten") && !!gekozen?.werkvormen.some(kanOpPunten);
+
   /** Velden die elke nieuwe oefening deelt. */
   const basis = () => ({
     creatorName: gebruiker?.naam ?? "Onbekend",
@@ -82,7 +89,12 @@ export default function MakenPagina() {
     if (bezig) return;
     setBezig(true);
     setFout("");
-    const nieuwe = uitFormulier.map((ex) => metVindbaarheid(ex, vindbaarheid, false));
+    const nieuwe = uitFormulier.map((ex) => {
+      const metVind = metVindbaarheid(ex, vindbaarheid, false);
+      return metPunten && punten && kanOpPunten(ex.type)
+        ? { ...metVind, didacticConfig: { ...metVind.didacticConfig, punten } }
+        : metVind;
+    });
     try {
       await opslag.maakOefeningen(nieuwe);
 
@@ -129,6 +141,17 @@ export default function MakenPagina() {
   /* ── Wat elke werkvorm deelt: zichtbaarheid, map, taal ─────────────────── */
   const bestemming = (
     <>
+      {metPunten && (
+        <PuntenKiezer
+          waarde={punten}
+          onWijzig={setPunten}
+          opmerking={
+            gekozen && gekozen.werkvormen.some((w) => !kanOpPunten(w))
+              ? "De flashcards blijven zonder punten; de matching en de quiz krijgen ze wel."
+              : undefined
+          }
+        />
+      )}
       <VindbaarheidVelden
         waarde={vindbaarheid}
         onWijzig={setVindbaarheid}
@@ -165,7 +188,7 @@ export default function MakenPagina() {
   }
 
   /* ── Stap 2: inhoud invullen ──────────────────────────────────────────── */
-  const gekozen = ALLE_VORMEN.find((v) => v.id === modus)!;
+  if (!gekozen) return null;
   const GekozenIcon = gekozen.icon;
   // Het formulier van de gekozen werkvorm, met zijn eigen staat.
   const GekozenVorm = gekozen.Vorm;

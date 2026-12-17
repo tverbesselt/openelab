@@ -19,6 +19,7 @@ export type ExtraFunctie =
   | "digibord"
   | "herhalen"
   | "afdrukken"
+  | "punten"
   | "inlezen"
   | "audiotekst"
   | "schrijfhulp";
@@ -46,7 +47,7 @@ export const FUNCTIEGROEPEN: Functiegroep[] = [
   { id: "activeren", functies: werkvormenVan("activate") },
   { id: "live", functies: ["snellevraag", "begripsmeter", "wedstrijd", "bord"] },
   { id: "klastools", functies: [...werkvormenVan("facilitate"), "opfrissen", "digibord"] },
-  { id: "cursist", functies: ["herhalen", "afdrukken"] },
+  { id: "cursist", functies: ["herhalen", "afdrukken", "punten"] },
   // Werkt pas met een sleutel van OpenAI (Beheer > OpenAI). Zonder sleutel blijven de knoppen weg.
   { id: "spraak", functies: ["inlezen", "audiotekst", "schrijfhulp"] },
 ];
@@ -64,6 +65,7 @@ export function isExtraFunctie(id: FunctieId): id is ExtraFunctie {
     "digibord",
     "herhalen",
     "afdrukken",
+    "punten",
     "inlezen",
     "audiotekst",
     "schrijfhulp",

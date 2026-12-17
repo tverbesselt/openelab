@@ -11,6 +11,7 @@ export const matching: Werkvorm<"matching"> = {
   eenheid: ["paar", "paren"],
   lesfase: "automate",
   secondenPerItem: 20,
+  opPunten: true,
   aantal: (inhoud) => inhoud.matchingPairs.length,
   tip:
     "Herkennen is makkelijker dan herinneren. Lukt dit? Dek daarna de rechterkolom af en zeg de betekenis zonder te kijken: dat is wat je op een toets moet.",

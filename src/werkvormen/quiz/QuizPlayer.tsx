@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { QuizQuestion, DidacticConfig } from "@/lib/types";
 import { CheckCircle2, XCircle, ArrowRight, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 import { OptieBronnen, VraagMedia } from "@/werkvormen/gedeeld/VraagMedia";
 import { Opmaak } from "@/werkvormen/gedeeld/Opmaak";
 import { hussel } from "@/lib/hussel";
@@ -63,6 +64,7 @@ export function QuizPlayer({ questions, didacticConfig, onComplete, onKlaar }: Q
   // Alleen de eerste volledige ronde telt mee. Wie daarna enkel de foute vragen herdoet,
   // zou het beeld anders scheeftrekken.
   const gemeld = useRef(false);
+  const punten = usePunten();
 
   const currentQ = queue[currentIndex];
 
@@ -165,6 +167,10 @@ export function QuizPlayer({ questions, didacticConfig, onComplete, onKlaar }: Q
         gemeld.current = true;
         onKlaar?.(foutIds, aantalVragen);
       }
+      // Op punten telt elke volledige ronde, en alleen wat bij de eerste poging juist was.
+      if (queue.length === questions.length && aantalVragen > 0) {
+        punten.meld(aantalVragen - foutIds.length, aantalVragen);
+      }
     }
   };
 
@@ -190,7 +196,10 @@ export function QuizPlayer({ questions, didacticConfig, onComplete, onKlaar }: Q
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 text-center max-w-lg mx-auto u-pop">
         <CheckCircle2 className="w-10 h-10 text-merk mx-auto mb-3" />
         <h3 className="text-xl font-extrabold text-merk-900 mb-1">Je bent rond</h3>
-        <p className="text-sm text-slate-600 mb-6">Deze quiz telt niet mee voor punten.</p>
+        <PuntenRegel
+          zonder="Deze quiz telt niet mee voor punten."
+          uitleg={tweedeKans ? "Wat pas bij je tweede poging lukte, telt niet mee." : undefined}
+        />
 
         <div className="p-6 rounded-xl bg-slate-50 mb-6">
           <span className="text-4xl font-extrabold text-merk-900 block mb-1">{score}%</span>

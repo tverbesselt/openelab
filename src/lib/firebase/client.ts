@@ -142,6 +142,14 @@ export async function aanmeldenMetGoogle(domein?: string): Promise<void> {
   }
 }
 
+/**
+ * Aanmelden met een custom token van de server, na een lancering vanuit Moodle (LTI).
+ * Geen Google-venster: dat lukt niet betrouwbaar in een iframe.
+ */
+export async function aanmeldenMetToken(token: string): Promise<void> {
+  await signInWithCustomToken(getFirebaseAuth(), token);
+}
+
 export async function verwerkRedirectResultaat(): Promise<void> {
   if (!firebaseConfigured) return;
   await getRedirectResult(getFirebaseAuth());

@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, RefreshCw, Undo2 } from "lucide-react";
 import { SorteerItem } from "@/lib/types";
 import { hussel } from "@/lib/hussel";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 
 interface SorteerPlayerProps {
   categorieen: string[];
@@ -31,6 +32,7 @@ export function SorteerPlayer({ categorieen, items }: SorteerPlayerProps) {
   // Per item: in welk bakje de cursist het legde.
   const [gelegd, setGelegd] = useState<Record<string, number>>({});
   const [klaar, setKlaar] = useState(false);
+  const punten = usePunten();
 
   const huidig = rij[index];
 
@@ -47,9 +49,16 @@ export function SorteerPlayer({ categorieen, items }: SorteerPlayerProps) {
 
   const leg = (bak: number) => {
     if (!huidig) return;
-    setGelegd({ ...gelegd, [huidig.id]: bak });
+    const nieuw = { ...gelegd, [huidig.id]: bak };
+    setGelegd(nieuw);
     if (index + 1 < rij.length) setIndex(index + 1);
-    else setKlaar(true);
+    else {
+      setKlaar(true);
+      // Alleen een ronde met alle items is een poging, niet het herdoen van de foute.
+      if (rij.length === items.length) {
+        punten.meld(rij.filter((i) => nieuw[i.id] === i.categorie).length, rij.length);
+      }
+    }
   };
 
   const terug = () => {
@@ -86,7 +95,7 @@ export function SorteerPlayer({ categorieen, items }: SorteerPlayerProps) {
         <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center u-pop">
           <CheckCircle2 className="w-10 h-10 text-merk mx-auto mb-3" />
           <h3 className="text-xl font-extrabold text-merk-900 mb-1">Je bent rond</h3>
-          <p className="text-sm text-slate-600 mb-5">Deze oefening telt niet mee voor punten.</p>
+          <PuntenRegel zonder="Deze oefening telt niet mee voor punten." />
 
           <div className="p-6 rounded-xl bg-slate-50">
             <span className="text-4xl font-extrabold text-merk-900 block mb-1">{score}%</span>

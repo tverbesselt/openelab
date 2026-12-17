@@ -46,6 +46,7 @@ import { Studietip } from "@/components/Studietip";
 import { SubmapVeld } from "@/components/OrgMapVerkenner";
 import { GeenVerbinding, Melding } from "@/components/Melding";
 import { alsBestand } from "@/lib/uitwisselen";
+import { useLandingVanuitMoodle } from "@/lib/inbed";
 import { bestandsnaam, downloadBestand } from "@/lib/csv";
 
 /** Zoveel oefeningen gaan er samen naar de databank: een oefening met foto's kan groot zijn. */
@@ -63,6 +64,8 @@ export default function MapPagina() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
+  // Rechtstreeks vanuit een Moodle-activiteit geopend? Dan geen "Terug" naar de rest van Open E-lab.
+  const vanuitMoodle = useLandingVanuitMoodle(`/mappen/${id}`);
   const { gebruiker, isLeraar, isBeheerder } = useAuth();
 
   // De map zelf en haar inhoud haal je op id op: zo werkt de code van een map ook voor
@@ -426,6 +429,8 @@ export default function MapPagina() {
               ))}
             </ol>
           </nav>
+        ) : vanuitMoodle && pad.length === 0 ? (
+          <span />
         ) : (
           <Link
             href={pad.length > 0 ? `/mappen/${pad[pad.length - 1].id}` : isLeraar ? "/mappen" : "/"}

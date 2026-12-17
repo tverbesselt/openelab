@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { WordTrainerItem, DidacticConfig } from "@/lib/types";
 import { FlashcardPlayer } from "@/werkvormen/flashcard/FlashcardPlayer";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 import { MatchingPlayer } from "@/werkvormen/matching/MatchingPlayer";
 import { QuizPlayer } from "@/werkvormen/quiz/QuizPlayer";
 import { WERKVORMEN } from "@/lib/labels";
@@ -37,6 +38,7 @@ export function WordTrainerPlayer({
   onBeoordeeld,
 }: WordTrainerPlayerProps) {
   const [manier, setManier] = useState<Manier>("flashcards");
+  const punten = usePunten();
 
   /*
     Twee manieren hangen af van wat de browser kan: een dictee vraagt een stem, uitspraak
@@ -82,6 +84,12 @@ export function WordTrainerPlayer({
         <p className="text-sm text-slate-600 text-center mb-3">
           Kies hoe je wil oefenen. Dezelfde woorden, {manieren.length} manieren.
         </p>
+        {punten.keuze && (
+          <p className="text-xs text-slate-600 text-center -mt-2 mb-3">
+            Op {punten.keuze.op} punten tellen {WERKVORMEN.matching.label},{" "}
+            {WERKVORMEN.quiz.label}, Typen en Dictee: elke volledige ronde is een poging.
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {manieren.map((m) => {
             const Icon = m.icon;
@@ -257,6 +265,30 @@ function Uitspraak({
   );
 }
 
+/**
+ * Typen en dictee lopen rond, zonder eindscherm. Op punten is elke volledige ronde een
+ * poging; per woord telt het eerste oordeel.
+ */
+function useRondeScore(aantal: number) {
+  const punten = usePunten();
+  const oordelen = useRef(new Map<number, boolean>());
+  const [rondeAf, setRondeAf] = useState(false);
+  return {
+    rondeAf,
+    oordeel: (index: number, juist: boolean) => {
+      if (!oordelen.current.has(index)) oordelen.current.set(index, juist);
+    },
+    verder: (index: number) => {
+      const laatste = index + 1 >= aantal;
+      setRondeAf(laatste);
+      if (!laatste) return;
+      const juist = [...oordelen.current.values()].filter(Boolean).length;
+      oordelen.current = new Map();
+      punten.meld(juist, aantal);
+    },
+  };
+}
+
 /** Spelling oefenen: je typt het woord zelf, dat is sterker dan herkennen. */
 function TypeOefening({
   items,
@@ -269,6 +301,7 @@ function TypeOefening({
   const [antwoord, setAntwoord] = useState("");
   const [gecontroleerd, setGecontroleerd] = useState(false);
   const [juist, setJuist] = useState(false);
+  const ronde = useRondeScore(items.length);
 
   const taal = didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
   const huidig = items[index];
@@ -276,21 +309,24 @@ function TypeOefening({
   const controleer = () => {
     if (!antwoord.trim()) return;
     const ingevuld = antwoord.trim().toLowerCase();
-    setJuist(
+    const goed =
       ingevuld === huidig.word.trim().toLowerCase() ||
-        ingevuld === huidig.translation.trim().toLowerCase()
-    );
+      ingevuld === huidig.translation.trim().toLowerCase();
+    setJuist(goed);
+    ronde.oordeel(index, goed);
     setGecontroleerd(true);
   };
 
   const volgende = () => {
     setAntwoord("");
     setGecontroleerd(false);
+    ronde.verder(index);
     setIndex(index + 1 < items.length ? index + 1 : 0);
   };
 
   return (
     <div className="max-w-lg mx-auto">
+      {ronde.rondeAf && <PuntenRegel />}
       <Voortgang
         label={`Woord ${index + 1} van ${items.length}`}
         percentage={Math.round(((index + 1) / items.length) * 100)}
@@ -386,6 +422,12 @@ function Dictee({
   const huidig = items[index];
   const juist = gecontroleerd && isJuistGespeld(antwoord, huidig.word);
   const stappen = gecontroleerd ? vergelijk(antwoord.trim(), huidig.word.trim()) : [];
+  const ronde = useRondeScore(items.length);
+  const controleer = () => {
+    if (!antwoord.trim()) return;
+    ronde.oordeel(index, isJuistGespeld(antwoord, huidig.word));
+    setGecontroleerd(true);
+  };
 
   // Elk nieuw woord meteen laten horen; anders moet de cursist eerst een knop zoeken.
   useEffect(() => {
@@ -395,11 +437,13 @@ function Dictee({
   const volgende = () => {
     setAntwoord("");
     setGecontroleerd(false);
+    ronde.verder(index);
     setIndex(index + 1 < items.length ? index + 1 : 0);
   };
 
   return (
     <div className="max-w-lg mx-auto">
+      {ronde.rondeAf && <PuntenRegel />}
       <Voortgang
         label={`Woord ${index + 1} van ${items.length}`}
         percentage={Math.round(((index + 1) / items.length) * 100)}
@@ -424,7 +468,7 @@ function Dictee({
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             if (gecontroleerd) volgende();
-            else if (antwoord.trim()) setGecontroleerd(true);
+            else controleer();
           }}
           placeholder="Typ wat je hoort"
           aria-label="Typ wat je hoort"
@@ -483,7 +527,7 @@ function Dictee({
 
         {!gecontroleerd ? (
           <button
-            onClick={() => antwoord.trim() && setGecontroleerd(true)}
+            onClick={controleer}
             disabled={!antwoord.trim()}
             className="w-full py-3 rounded-xl bg-merk-900 hover:bg-merk-700 disabled:opacity-50 text-white font-bold text-sm transition-colors"
           >

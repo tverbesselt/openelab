@@ -27,3 +27,16 @@ env:
   # Optioneel: maak het geheim aan met `firebase apphosting:secrets:set openai-api-key`
   # - variable: OPENAI_API_KEY
   #   secret: openai-api-key
+  # Optioneel: de Moodle-koppeling (LTI 1.3), zie docs/MOODLE_KOPPELING.md.
+  # - variable: MOODLE_URL
+  #   value: "https://moodle.school.be"
+  #   availability: [ BUILD, RUNTIME ]
+  # - variable: LTI_TOOL_URL
+  #   value: "https://lab.school.be"
+  # - variable: LTI_CLIENT_ID
+  #   value: ""
+  # - variable: LTI_DEPLOYMENT_ID
+  #   value: ""
+  # Maak het geheim aan met `firebase apphosting:secrets:set lti-private-key`
+  # - variable: LTI_PRIVATE_KEY
+  #   secret: lti-private-key

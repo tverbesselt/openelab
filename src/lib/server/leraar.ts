@@ -1,4 +1,4 @@
-import { bepaalRol } from "@/lib/auth/account";
+import { bepaalRol, type Rol } from "@/lib/auth/account";
 import { normaliseer } from "@/lib/instellingen/types";
 
 /*
@@ -21,8 +21,11 @@ export function fout(status: number, melding: string) {
 async function emailVanToken(idToken: string): Promise<string | null> {
   const sleutel = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
   if (!sleutel) return null;
+  // Lokaal en in de rooktests draait Auth in de emulator; in productie is dit nooit gezet.
+  const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const basis = emulator ? `http://${emulator}/identitytoolkit.googleapis.com` : "https://identitytoolkit.googleapis.com";
   const antwoord = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${sleutel}`,
+    `${basis}/v1/accounts:lookup?key=${sleutel}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -72,9 +75,18 @@ async function leesAlsGebruiker(pad: string, idToken: string): Promise<Record<st
   return gewoon({ mapValue: { fields: doc.fields ?? {} } }) as Record<string, unknown>;
 }
 
+/** De rol van wie aangemeld is. Past exact dezelfde regels toe als de app en firestore.rules. */
+async function rolVan(email: string, idToken: string): Promise<Rol | null> {
+  const [instellingen, beheerder] = await Promise.all([
+    leesAlsGebruiker("instellingen/app", idToken).catch(() => null),
+    leesAlsGebruiker(`beheerders/${encodeURIComponent(email)}`, idToken).catch(() => null),
+  ]);
+  return bepaalRol(email, normaliseer(instellingen).toegang, beheerder !== null);
+}
+
 /**
  * Het e-mailadres van de aangemelde leraar, of een foutantwoord met de melding die de
- * route meegeeft. Past exact dezelfde regels toe als de app en firestore.rules.
+ * route meegeeft.
  */
 export async function leraarVan(
   request: Request,
@@ -86,14 +98,19 @@ export async function leraarVan(
   const email = await emailVanToken(idToken).catch(() => null);
   if (!email) return fout(401, "Je aanmelding is verlopen. Laad de pagina opnieuw en probeer nog eens.");
 
-  const [instellingen, beheerder] = await Promise.all([
-    leesAlsGebruiker("instellingen/app", idToken).catch(() => null),
-    leesAlsGebruiker(`beheerders/${encodeURIComponent(email)}`, idToken).catch(() => null),
-  ]);
-  const { toegang } = normaliseer(instellingen);
-  if (bepaalRol(email, toegang, beheerder !== null) !== "leraar") {
-    return fout(403, meldingen.geenLeraar);
-  }
+  if ((await rolVan(email, idToken)) !== "leraar") return fout(403, meldingen.geenLeraar);
+  return email;
+}
+
+/**
+ * Het e-mailadres van wie aangemeld is, leraar of cursist, of een foutantwoord.
+ */
+export async function aangemeldeVan(request: Request, zonderAanmelding: string): Promise<string | Response> {
+  const idToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!idToken) return fout(401, zonderAanmelding);
+  const email = await emailVanToken(idToken).catch(() => null);
+  if (!email) return fout(401, "Je aanmelding is verlopen. Laad de pagina opnieuw en probeer nog eens.");
+  if (!(await rolVan(email, idToken))) return fout(403, "Dit kan alleen met een schoolaccount.");
   return email;
 }
 

@@ -1,4 +1,5 @@
-import type { Exercise, ExerciseType } from "@/lib/types";
+import type { Exercise, ExerciseType, Puntenkeuze } from "@/lib/types";
+import { geldigePunten } from "@/lib/punten";
 import type { FunctieId } from "@/lib/instellingen/functies";
 import type { Werkvorm } from "./soorten";
 import { isBegrippenType } from "@/lib/begrippenBewerken";
@@ -99,4 +100,15 @@ export function klassikaleStart(ex: { id: string; type: ExerciseType }): { href:
     href: `/live?${klassikaal.parameter}=${ex.id}`,
     functie: klassikaal.functie ?? ex.type,
   };
+}
+
+/** Kan deze werkvorm op punten? Alleen wat zichzelf verbetert (zie `opPunten`). */
+export function kanOpPunten(type: ExerciseType): boolean {
+  return WERKVORMEN[type]?.opPunten === true;
+}
+
+/** De puntenkeuze van een oefening, of null als ze niet op punten staat of niet kan. */
+export function puntenVan(oefening: Pick<Exercise, "type" | "didacticConfig">): Puntenkeuze | null {
+  if (!kanOpPunten(oefening.type)) return null;
+  return geldigePunten(oefening.didacticConfig?.punten);
 }

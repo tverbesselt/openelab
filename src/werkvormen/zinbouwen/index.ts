@@ -11,6 +11,7 @@ export const zinbouwen: Werkvorm<"zinbouwen"> = {
   eenheid: ["zin", "zinnen"],
   lesfase: "automate",
   secondenPerItem: 40,
+  opPunten: true,
   aantal: (inhoud) => inhoud.ordenItems.length,
   opfris: (ex) =>
     ex.content.ordenItems.map((item) => ({

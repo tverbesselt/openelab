@@ -13,6 +13,7 @@ export const escaperoom: Werkvorm<"escaperoom"> = {
   lesfase: "check",
   // Samen overleggen, zoeken en een hint lezen kost tijd.
   secondenPerItem: 120,
+  opPunten: true,
   aantal: (inhoud) => inhoud.escaperoom.sloten.length,
   tip:
     "Zeg eerst hardop wat je denkt, ook als je twijfelt. Wie zijn denken uitlegt aan een ander, onthoudt het zelf beter.",

@@ -257,6 +257,20 @@ export interface DidacticConfig {
   betekenisEerst?: boolean;
   /** Alleen bij flashcards. Aan: elke kant wordt voorgelezen zodra ze verschijnt. */
   spreekVanzelf?: boolean;
+  /**
+   * Op punten: de leraar zet een oefening die zichzelf verbetert op punten. Leeg = zonder
+   * punten, zoals vroeger. Alleen bij werkvormen met `opPunten` in het register. Komt de
+   * cursist via Moodle (LTI), dan gaat de score naar het cijferboek; zie src/lib/punten.ts.
+   */
+  punten?: Puntenkeuze;
+}
+
+/** Hoe een oefening op punten staat. */
+export interface Puntenkeuze {
+  /** Op hoeveel: de cursist haalt bv. 14 op 20. Elk item weegt even zwaar. */
+  op: number;
+  /** Welke poging naar Moodle gaat: de eerste die af is, of de beste. */
+  poging: "eerste" | "beste";
 }
 
 /**

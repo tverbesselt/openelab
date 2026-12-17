@@ -10,12 +10,13 @@ import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { STANDAARD_TAAL } from "@/lib/spraak";
-import type { Exercise, ExerciseType, VorigeVersie, Zichtbaarheid } from "@/lib/types";
+import type { Exercise, ExerciseType, Puntenkeuze, VorigeVersie, Zichtbaarheid } from "@/lib/types";
 import { WERKVORMEN, alsDeling, isEigenMateriaal, magMateriaalBeheren } from "@/lib/labels";
 import { VindbaarheidVelden } from "@/components/maken/VindbaarheidVelden";
 import { bekendeVakken, metVindbaarheid, vindbaarheidVan, type Vindbaarheid } from "@/lib/vindbaarheid";
 import { isBegrippenType } from "@/lib/begrippenBewerken";
-import { werkvormVan } from "@/werkvormen/register";
+import { kanOpPunten, puntenVan, werkvormVan } from "@/werkvormen/register";
+import { PuntenKiezer } from "@/components/maken/PuntenKiezer";
 import type { VormProps } from "@/werkvormen/soorten";
 import { LeraarPoort } from "@/components/LeraarPoort";
 import { Uitgeschakeld } from "@/components/FunctiePoort";
@@ -60,6 +61,8 @@ export default function BewerkPagina() {
   const [zichtbaarheid, setZichtbaarheid] = useState<Zichtbaarheid | null>(null);
   const [groepId, setGroepId] = useState<string | null>(null);
   const [spraakTaal, setSpraakTaal] = useState<string | null>(null);
+  // undefined zolang de leraar niets wijzigt: dan geldt wat er nu bij de oefening staat.
+  const [punten, setPunten] = useState<Puntenkeuze | null | undefined>(undefined);
 
   if (status === "laden") return <div className="h-64" aria-hidden />;
 
@@ -120,6 +123,8 @@ export default function BewerkPagina() {
   const deling = alsDeling(huidigeZichtbaarheid, huidigeGroepId);
   const huidigeTaal = spraakTaal ?? oefening.didacticConfig.spraakTaal ?? STANDAARD_TAAL;
   const huidigeVindbaarheid = vindbaarheid ?? vindbaarheidVan(oefening);
+  const metPunten = isAan("punten") && kanOpPunten(oefening.type);
+  const huidigePunten = punten === undefined ? puntenVan(oefening) : punten;
 
   const zetVorigeTerug = async () => {
     if (bezig) return;
@@ -156,6 +161,16 @@ export default function BewerkPagina() {
       true
     );
     if (!deling.groepId) delete aangepast.groepId;
+    // Op punten: alleen wat de leraar hier koos. Staat de schakelaar in Beheer uit, dan blijft
+    // wat er stond.
+    if (metPunten) {
+      if (huidigePunten) aangepast.didacticConfig = { ...aangepast.didacticConfig, punten: huidigePunten };
+      else {
+        const { punten: _weg, ...zonder } = aangepast.didacticConfig;
+        void _weg;
+        aangepast.didacticConfig = zonder;
+      }
+    }
     // Alleen het quizformulier kiest een omslagfoto; daar kan ze ook weg.
     if (oefening.type === "quiz") {
       if (nieuw.cover) aangepast.cover = nieuw.cover;
@@ -189,6 +204,7 @@ export default function BewerkPagina() {
     // Aanpassen verandert niets aan de mappen: die regel je in de bibliotheek.
     bestemming: (
       <>
+        {metPunten && <PuntenKiezer waarde={huidigePunten} onWijzig={setPunten} />}
         <VindbaarheidVelden
           waarde={huidigeVindbaarheid}
           onWijzig={setVindbaarheid}

@@ -11,6 +11,7 @@ export const volgorde: Werkvorm<"volgorde"> = {
   eenheid: ["procedure", "procedures"],
   lesfase: "automate",
   secondenPerItem: 60,
+  opPunten: true,
   aantal: (inhoud) => inhoud.ordenItems.length,
   opfris: (ex) =>
     ex.content.ordenItems.map((item) => ({

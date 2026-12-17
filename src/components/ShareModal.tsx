@@ -16,10 +16,14 @@ interface ShareModalProps {
 
 export function ShareModal({ isOpen, onClose, title, shareCode, id, isSet }: ShareModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState("");
-  const [gekopieerd, setGekopieerd] = useState<"link" | "code" | null>(null);
+  const [gekopieerd, setGekopieerd] = useState<"link" | "code" | "inbed" | null>(null);
 
   const basis = typeof window !== "undefined" ? window.location.origin : "";
   const deelUrl = isSet ? `${basis}/mappen/${id}` : `${basis}/oefen/${id}`;
+  // Om in een tekst-en-mediagebied of een pagina van een Moodle-cursus te plakken.
+  const inbedCode =
+    `<iframe src="${deelUrl}" width="100%" height="640" style="border:0" ` +
+    `allow="microphone; fullscreen" title="${htmlAttribuut(title)}"></iframe>`;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,7 +45,7 @@ export function ShareModal({ isOpen, onClose, title, shareCode, id, isSet }: Sha
 
   if (!isOpen) return null;
 
-  const kopieer = (tekst: string, wat: "link" | "code") => {
+  const kopieer = (tekst: string, wat: "link" | "code" | "inbed") => {
     navigator.clipboard.writeText(tekst);
     setGekopieerd(wat);
     setTimeout(() => setGekopieerd(null), 2000);
@@ -139,12 +143,47 @@ export function ShareModal({ isOpen, onClose, title, shareCode, id, isSet }: Sha
           </div>
         </label>
 
+        <label className="block mb-4">
+          <span className="block text-xs font-bold text-slate-700 mb-1.5">In Moodle plaatsen</span>
+          <div className="flex items-start gap-2">
+            <textarea
+              readOnly
+              rows={3}
+              value={inbedCode}
+              onFocus={(e) => e.currentTarget.select()}
+              className="flex-1 font-mono text-[11px] leading-snug bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 resize-none"
+            />
+            <button
+              onClick={() => kopieer(inbedCode, "inbed")}
+              className="px-3 py-2.5 text-xs font-bold rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-merk-900 hover:border-merk transition-colors flex items-center gap-1.5 shrink-0"
+            >
+              {gekopieerd === "inbed" ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Gekopieerd</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Kopieer</span>
+                </>
+              )}
+            </button>
+          </div>
+        </label>
+
         <p className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3">
-          <strong>Tip voor Moodle:</strong> plak deze link als url-activiteit in je cursus. Cursisten
-          oefenen dan rechtstreeks vanuit Moodle, zonder extra account.
+          <strong>Tip voor Moodle:</strong> plak de insluitcode in een pagina of een tekst-en-mediagebied
+          (knop <em>HTML</em> in de editor). Je cursisten {isSet ? "openen de map" : "oefenen"} dan
+          binnen je cursus, zonder extra account. Liever een knop? Plak de link als url-activiteit.
         </p>
       </div>
       </div>
     </div>
   );
+}
+
+/** Tekst veilig binnen een HTML-attribuut tussen dubbele aanhalingstekens. */
+function htmlAttribuut(tekst: string): string {
+  return tekst.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

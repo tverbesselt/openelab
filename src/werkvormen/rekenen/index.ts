@@ -11,6 +11,7 @@ export const rekenen: Werkvorm<"rekenen"> = {
   eenheid: ["opgave", "opgaven"],
   lesfase: "automate",
   secondenPerItem: 45,
+  opPunten: true,
   aantal: (inhoud) => inhoud.rekenopdracht.aantal,
   tip:
     "Elke ronde nieuwe getallen. Kom morgen nog eens terug: twee korte beurten leren meer dan één lange.",

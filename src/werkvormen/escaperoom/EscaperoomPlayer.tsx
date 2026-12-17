@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, KeyRound, Lightbulb, Lock, LockOpen, RotateCcw, Users } from "lucide-react";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 import { Escaperoom } from "@/lib/types";
 import { POGINGEN_VOOR_OPLOSSING, opentSlot } from "./logica";
 import { MAX_TYPANTWOORD, toonAntwoord } from "@/lib/typantwoord";
@@ -30,6 +31,9 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
   const [oplossing, setOplossing] = useState(false);
   /** Sloten die pas opengingen na het bekijken van de oplossing. */
   const [metHulp, setMetHulp] = useState<string[]>([]);
+  /** Sloten die bij de eerste poging opengingen, zonder hulp. Dat telt op punten. */
+  const [meteen, setMeteen] = useState<string[]>([]);
+  const punten = usePunten();
 
   const invoerRef = useRef<HTMLInputElement>(null);
   const verderRef = useRef<HTMLButtonElement>(null);
@@ -50,6 +54,7 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
     setFase("bezig");
     setIndex(0);
     setMetHulp([]);
+    setMeteen([]);
     nieuwSlot();
   };
 
@@ -66,6 +71,7 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
     e.preventDefault();
     if (open || !invoer.trim()) return;
     if (opentSlot(invoer, huidig.antwoorden)) {
+      if (pogingen === 0) setMeteen([...meteen, huidig.id]);
       setOpen(true);
       setDicht(false);
     } else {
@@ -88,6 +94,7 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
       nieuwSlot();
     } else {
       setFase("klaar");
+      punten.meld(meteen.length, sloten.length);
     }
   };
 
@@ -142,8 +149,10 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
         <p className="text-xs text-slate-600 flex items-start gap-2 mb-6">
           <Users className="w-4 h-4 shrink-0 text-merk-900" />
           <span>
-            Zit je in een groepje? Overleg eerst, typ daarna pas. Er loopt geen klok en er zijn
-            geen punten.
+            Zit je in een groepje? Overleg eerst, typ daarna pas. Er loopt geen klok
+            {punten.keuze
+              ? `. Je leraar zet dit op ${punten.keuze.op} punten: een slot telt als het bij je eerste poging opengaat.`
+              : " en er zijn geen punten."}
           </span>
         </p>
 
@@ -173,6 +182,8 @@ export function EscaperoomPlayer({ escaperoom }: { escaperoom: Escaperoom }) {
         </p>
 
         {slotenrij}
+
+        <PuntenRegel uitleg="Een slot telt als het bij je eerste poging openging." />
 
         {escaperoom.afloop && (
           <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line bg-merk-50 rounded-xl p-4 mb-6 text-left">

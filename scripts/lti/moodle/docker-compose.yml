@@ -1,0 +1,47 @@
+# Lokale Moodle 5.1 om de LTI 1.3-koppeling met Open E-lab te testen. Nooit voor productie.
+# Starten:  docker compose -f scripts/lti/moodle/docker-compose.yml up -d
+# Moodle:   http://localhost:9081  (admin / Admin#12345)
+# Daarna:   scripts/lti/moodle-proef.ps1 registreert Open E-lab en maakt een proefcursus.
+name: moodle51
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: moodle51-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: moodle
+      POSTGRES_DB: moodle
+    volumes:
+      - db:/var/lib/postgresql/data
+
+  moodle:
+    image: erseco/alpine-moodle:v5.1.5
+    container_name: moodle51
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      SITE_URL: http://localhost:9081
+      # Binnen de container luistert nginx op 8080; zonder dit stuurt Moodle eindeloos door.
+      REVERSEPROXY: "true"
+      DB_TYPE: pgsql
+      DB_HOST: postgres
+      DB_NAME: moodle
+      DB_USER: moodle
+      DB_PASS: moodle
+      MOODLE_USERNAME: admin
+      MOODLE_PASSWORD: "Admin#12345"
+      MOODLE_EMAIL: admin@example.com
+      MOODLE_SITENAME: Moodle-LTI-proef
+      MOODLE_LANGUAGE: nl
+    ports:
+      - "9081:8080"
+    volumes:
+      - moodledata:/var/www/moodledata
+      - html:/var/www/html
+
+volumes:
+  db:
+  moodledata:
+  html:

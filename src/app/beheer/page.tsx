@@ -65,6 +65,11 @@ const EXTRA: Record<string, { label: string; uitleg: string }> = {
     uitleg: "Aangemelde cursisten krijgen flashcards terug op het juiste moment.",
   },
   afdrukken: { label: "Afdrukken", uitleg: "Oefeningen en een Cornell-notitieblad op papier." },
+  punten: {
+    label: "Op punten",
+    uitleg:
+      "Leraren zetten een oefening die zichzelf verbetert op punten. Via Moodle gaat de score naar het cijferboek.",
+  },
   inlezen: {
     label: "Inlezen",
     uitleg: "Leraren spreken een tekst in bij lezen, invulzinnen en zinnen bouwen; Whisper schrijft hem uit.",

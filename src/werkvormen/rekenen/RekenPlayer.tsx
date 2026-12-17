@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, RefreshCw } from "lucide-react";
 import { Rekenopdracht } from "@/lib/types";
 import { isJuist, maakRonde, rekentype, toonAntwoord, type Opgave } from "./logica";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 
 /*
  * Rekenen met telkens nieuwe getallen. Elke ronde wordt opnieuw gegenereerd, dus een
@@ -20,6 +21,7 @@ export function RekenPlayer({ opdracht }: { opdracht: Rekenopdracht }) {
   const [gecontroleerd, setGecontroleerd] = useState(false);
   const [juistAantal, setJuistAantal] = useState(0);
   const [klaar, setKlaar] = useState(false);
+  const punten = usePunten();
 
   const huidig = ronde[index];
   const juist = gecontroleerd && isJuist(antwoord, huidig);
@@ -43,7 +45,11 @@ export function RekenPlayer({ opdracht }: { opdracht: Rekenopdracht }) {
     setAntwoord("");
     setGecontroleerd(false);
     if (index + 1 < ronde.length) setIndex(index + 1);
-    else setKlaar(true);
+    else {
+      setKlaar(true);
+      // Elke ronde heeft nieuwe getallen en is dus telkens een volledige poging.
+      punten.meld(juistAantal, ronde.length);
+    }
   };
 
   if (klaar) {
@@ -52,7 +58,7 @@ export function RekenPlayer({ opdracht }: { opdracht: Rekenopdracht }) {
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 text-center max-w-lg mx-auto u-pop">
         <CheckCircle2 className="w-10 h-10 text-merk mx-auto mb-3" />
         <h3 className="text-xl font-extrabold text-merk-900 mb-1">Ronde afgewerkt</h3>
-        <p className="text-sm text-slate-600 mb-6">Deze oefening telt niet mee voor punten.</p>
+        <PuntenRegel zonder="Deze oefening telt niet mee voor punten." />
 
         <div className="p-6 rounded-xl bg-slate-50 mb-6">
           <span className="text-4xl font-extrabold text-merk-900 block mb-1">{score}%</span>

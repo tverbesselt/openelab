@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-lti/
 out/
 build/
 
@@ -24,3 +25,6 @@ test-results/
 
 # Back-ups van de databank: er zitten antwoorden van cursisten in
 backups/
+
+# Lokale LTI-proef: eigen sleutel en waarden van de Moodle in Docker
+.lti-lokaal/

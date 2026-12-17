@@ -7,6 +7,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WEERGAVE_SCRIPT } from "@/components/weergaveScript";
 import { THEMA_SCRIPT } from "@/lib/instellingen/themaScript";
+import { INBED_SCRIPT } from "@/components/inbedScript";
 
 const carlito = Carlito({
   subsets: ["latin"],
@@ -43,6 +44,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Zet kleurschema en weergavekeuze vóór de eerste tekening, anders springt de pagina om. */}
         <script dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: WEERGAVE_SCRIPT }} />
+        {/* Ingesloten in Moodle? Dan geen kop- en voettekst, ook niet even bij het laden. */}
+        <script dangerouslySetInnerHTML={{ __html: INBED_SCRIPT }} />
       </head>
       <body className="min-h-dvh flex flex-col antialiased">
         <InstellingenProvider>

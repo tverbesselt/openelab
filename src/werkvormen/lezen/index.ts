@@ -12,6 +12,7 @@ export const lezen: Werkvorm<"lezen"> = {
   eenheid: ["vraag", "vragen"],
   lesfase: "check",
   secondenPerItem: 45,
+  opPunten: true,
   aantal: (inhoud) => inhoud.questions.length,
   tip:
     "Lees eerst de hele tekst. Zeg dan in twee zinnen waarover hij gaat, zonder te kijken. Beantwoord daarna de vragen.",

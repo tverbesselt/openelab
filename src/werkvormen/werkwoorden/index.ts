@@ -11,6 +11,7 @@ export const werkwoorden: Werkvorm<"werkwoorden"> = {
   eenheid: ["werkwoord", "werkwoorden"],
   lesfase: "automate",
   secondenPerItem: 20,
+  opPunten: true,
   aantal: (inhoud) => inhoud.werkwoorden.length,
   tip:
     "De vormen staan door elkaar. Dat voelt lastiger, maar je leert er meer van dan van tien keer hetzelfde rijtje.",

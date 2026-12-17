@@ -60,7 +60,7 @@ export const KEUZES: Keuzegroep[] = [
   },
   {
     titel: "Begrip controleren",
-    uitleg: "Kijken of het is blijven hangen, zonder punten.",
+    uitleg: "Kijken of het is blijven hangen, standaard zonder punten.",
     vormen: uitRegister("check"),
   },
   {

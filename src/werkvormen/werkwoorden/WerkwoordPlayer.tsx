@@ -7,6 +7,7 @@ import { hussel } from "@/lib/hussel";
 import { vergelijk, isJuist as isJuistGespeld } from "@/lib/dictee";
 import { spraakBeschikbaar, spreekUit, STANDAARD_TAAL } from "@/lib/spraak";
 import { Voortgang } from "@/werkvormen/gedeeld/Voortgang";
+import { PuntenRegel, usePunten } from "@/werkvormen/gedeeld/Punten";
 
 interface Beurt {
   id: string;
@@ -51,6 +52,7 @@ export function WerkwoordPlayer({
   const [juistAantal, setJuistAantal] = useState(0);
   const [foutIds, setFoutIds] = useState<string[]>([]);
   const [klaar, setKlaar] = useState(false);
+  const punten = usePunten();
 
   const taal = didacticConfig?.spraakTaal ?? STANDAARD_TAAL;
   const huidig = rij[index];
@@ -85,7 +87,11 @@ export function WerkwoordPlayer({
     setAntwoord("");
     setGecontroleerd(false);
     if (index + 1 < rij.length) setIndex(index + 1);
-    else setKlaar(true);
+    else {
+      setKlaar(true);
+      // Alleen een ronde met alle vormen is een poging, niet het herdoen van de foute.
+      if (rij.length === alleBeurten.length) punten.meld(juistAantal, rij.length);
+    }
   };
 
   if (klaar) {
@@ -96,7 +102,7 @@ export function WerkwoordPlayer({
       <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 text-center max-w-lg mx-auto u-pop">
         <CheckCircle2 className="w-10 h-10 text-merk mx-auto mb-3" />
         <h3 className="text-xl font-extrabold text-merk-900 mb-1">Je bent rond</h3>
-        <p className="text-sm text-slate-600 mb-6">Deze oefening telt niet mee voor punten.</p>
+        <PuntenRegel zonder="Deze oefening telt niet mee voor punten." />
 
         <div className="p-6 rounded-xl bg-slate-50 mb-6">
           <span className="text-4xl font-extrabold text-merk-900 block mb-1">{score}%</span>

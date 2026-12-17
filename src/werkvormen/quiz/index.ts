@@ -7,12 +7,13 @@ export const quiz: Werkvorm<"quiz"> = {
   id: "quiz",
   label: "Eenvoudige quiz",
   uitleg:
-    "Meerkeuzevragen op eigen tempo, met directe uitleg bij elk antwoord. Geen punten, wel feedback.",
+    "Meerkeuzevragen op eigen tempo, met directe uitleg bij elk antwoord. Standaard zonder punten, altijd met feedback.",
   icon: CheckSquare,
   waar: "cursist",
   eenheid: ["vraag", "vragen"],
   lesfase: "check",
   secondenPerItem: 30,
+  opPunten: true,
   // Een dia is geen vraag.
   aantal: (inhoud) => inhoud.questions.filter((v) => v.type !== "dia").length,
   tip:

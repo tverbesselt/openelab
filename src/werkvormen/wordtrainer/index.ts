@@ -11,6 +11,7 @@ export const wordtrainer: Werkvorm<"wordtrainer"> = {
   eenheid: ["woord", "woorden"],
   lesfase: "automate",
   secondenPerItem: 25,
+  opPunten: true,
   aantal: (inhoud) => inhoud.wordTrainerItems.length,
   opfris: (ex) =>
     ex.content.wordTrainerItems.map((woord) => ({

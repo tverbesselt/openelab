@@ -12,6 +12,7 @@ export const fillblank: Werkvorm<"fillblank"> = {
   eenheid: ["zin", "zinnen"],
   lesfase: "automate",
   secondenPerItem: 25,
+  opPunten: true,
   aantal: (inhoud) => inhoud.fillBlanks.length,
   tip:
     "Vul eerst in wat je denkt, ook als je twijfelt. Zelf proberen en dan nakijken leert meer dan meteen kijken.",

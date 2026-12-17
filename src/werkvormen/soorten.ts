@@ -95,6 +95,12 @@ export interface Werkvorm<T extends ExerciseType = ExerciseType> {
    * sneller klaar is voelt zich goed, omgekeerd niet.
    */
   secondenPerItem: number;
+  /**
+   * De werkvorm verbetert zichzelf en kan dus op punten: de leraar kiest bij het maken
+   * "Op punten", de speler meldt hoeveel items juist waren (usePunten in
+   * gedeeld/Punten.tsx). Ontbreekt: geen punten, zoals bij flashcards of een open vraag.
+   */
+  opPunten?: true;
   /** Hoeveel items er in de inhoud zitten, voor "12 kaarten" en de geschatte duur. */
   aantal: (inhoud: InhoudPerType[T]) => number;
   /** Eén zin onder de speler: waarom je het zo doet. */

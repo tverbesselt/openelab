@@ -18,6 +18,9 @@ import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { Uitgeschakeld } from "@/components/FunctiePoort";
 import { GeenVerbinding, Melding } from "@/components/Melding";
 import { VOLSCHERM_KLASSE, VolledigSchermKnop, useVolledigScherm } from "@/components/VolledigScherm";
+import { adresBuitenIframe, useIngesloten, useLandingVanuitMoodle } from "@/lib/inbed";
+import { PuntenAanbieder } from "@/werkvormen/gedeeld/Punten";
+import { usePuntenVoor } from "@/werkvormen/gedeeld/usePuntenVoor";
 
 export default function OefenPage() {
   const params = useParams();
@@ -34,6 +37,12 @@ export default function OefenPage() {
   const herhalenAan = isAan("herhalen");
   // De speler alleen op het scherm: rustiger oefenen, of groot op het digibord.
   const volScherm = useVolledigScherm();
+  // Ingesloten in Moodle: aanmelden lukt niet in het iframe, wel in een eigen tabblad.
+  const ingesloten = useIngesloten();
+  // Rechtstreeks vanuit een Moodle-activiteit geopend? Dan geen "Terug": dat verlaat de activiteit.
+  const vanuitMoodle = useLandingVanuitMoodle(`/oefen/${id}`);
+  // Op punten: welke score telt, en naar Moodle als de cursist uit een activiteit komt.
+  const punten = usePuntenVoor(exercise, isAan("punten"));
 
   /*
    * De herhaalplanning van deze persoon, één keer opgehaald. Elk zelfoordeel werkt ze
@@ -144,7 +153,9 @@ export default function OefenPage() {
       <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-merk-900 transition-colors shrink-0"
+          className={`${vanuitMoodle ? "invisible" : ""} flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-merk-900 transition-colors shrink-0`}
+          aria-hidden={vanuitMoodle || undefined}
+          tabIndex={vanuitMoodle ? -1 : undefined}
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Terug</span>
@@ -153,6 +164,7 @@ export default function OefenPage() {
         <div className="text-center min-w-0">
           <p className="text-xs font-semibold text-slate-500">
             {WERKVORMEN[exercise.type].label} · {inhoudSamenvatting(exercise)}
+            {punten.keuze && ` · op ${punten.keuze.op} punten`}
           </p>
           <h1 className="font-extrabold text-lg sm:text-xl text-merk-900 leading-tight line-clamp-1">
             {exercise.title}
@@ -230,12 +242,14 @@ export default function OefenPage() {
         )}
         {/* my-auto: op een groot scherm staat de speler in het midden, niet bovenaan */}
         <div className={volScherm.actief ? "my-auto w-full py-6" : undefined}>
-          <WerkvormSpeler
-            oefening={exercise}
-            isLeraar={isLeraar}
-            onBeoordeeld={onthoud}
-            onQuizKlaar={meldQuizresultaat}
-          />
+          <PuntenAanbieder value={punten}>
+            <WerkvormSpeler
+              oefening={exercise}
+              isLeraar={isLeraar}
+              onBeoordeeld={onthoud}
+              onQuizKlaar={meldQuizresultaat}
+            />
+          </PuntenAanbieder>
         </div>
       </div>
 
@@ -286,6 +300,24 @@ export default function OefenPage() {
             </span>
           )}
         </div>
+      )}
+
+      {ingesloten && !gebruikerId && herhalenAan && (
+        <p className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            Wil je dit later herhalen?{" "}
+            <a
+              href={adresBuitenIframe()}
+              target="_blank"
+              rel="noopener"
+              className="font-bold text-merk-900 hover:underline"
+            >
+              Open Open E-lab in een nieuw venster
+            </a>{" "}
+            en meld je aan met je schoolaccount. Dan komen de vragen op het juiste moment terug.
+          </span>
+        </p>
       )}
 
       {!isEigenaar && tip && <Studietip tekst={tip} className="max-w-lg mx-auto" />}

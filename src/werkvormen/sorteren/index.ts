@@ -11,6 +11,7 @@ export const sorteren: Werkvorm<"sorteren"> = {
   eenheid: ["item", "items"],
   lesfase: "automate",
   secondenPerItem: 15,
+  opPunten: true,
   aantal: (inhoud) => inhoud.sorteerItems.length,
   opfris: (ex) =>
     ex.content.sorteerItems.map((item) => ({

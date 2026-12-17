@@ -178,6 +178,18 @@ html[data-contrast="hoog"] .border-slate-300 {
   border-color: #475569;
 }
 
+/* ── Ingesloten in Moodle ───────────────────────────────────────────────────
+   Geen kop- en voettekst, minder witruimte. Het kenmerk data-inbed zet het
+   script in de layout vóór de eerste tekening (inbedScript.ts). */
+html[data-inbed] .verberg-inbed {
+  display: none !important;
+}
+
+html[data-inbed] main {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
 /* ── Afdrukken (werkbladen en Cornell-notities) ────────────────────────── */
 @media print {
   @page {
