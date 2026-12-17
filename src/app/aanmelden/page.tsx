@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, FlaskConical, GraduationCap, UserCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
+import { terugNaAanmelden } from "@/lib/mijnOefeningen";
 
 export default function AanmeldenPagina() {
   const router = useRouter();
@@ -15,7 +16,8 @@ export default function AanmeldenPagina() {
   const cursistDomeinen = instellingen.toegang.cursistDomeinen.filter((d) => d !== "*");
 
   useEffect(() => {
-    if (status === "aangemeld") router.replace("/");
+    // Wie vanaf een oefening kwam om zich aan te melden, komt daar weer uit.
+    if (status === "aangemeld") router.replace(terugNaAanmelden());
   }, [status, gebruiker, router]);
 
   if (status === "laden" || status === "aangemeld") {
@@ -81,15 +83,15 @@ export default function AanmeldenPagina() {
           {cursistDomeinen.length > 0 ? (
             <>
               {" "}
-              Wil je dat de app onthoudt welke kaarten je al kent, meld je dan aan met je account
-              op{" "}
+              Wil je je oefeningen terugvinden of je kaarten gespreid herhalen, meld je dan aan
+              met je account op{" "}
               <span className="font-mono text-xs">
                 {cursistDomeinen.map((d) => `@${d}`).join(", ")}
               </span>
               .
             </>
           ) : (
-            " Met een account onthoudt de app welke flashcards je al kent."
+            " Met een account vind je je oefeningen terug en herhaal je je kaarten gespreid."
           )}
         </Regel>
       </div>

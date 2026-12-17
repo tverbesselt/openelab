@@ -60,6 +60,16 @@ const EXTRA: Record<string, { label: string; uitleg: string }> = {
   bord: { label: "Whiteboard", uitleg: "Leraar en cursisten zetten samen tekst, foto's en meer op één bord." },
   opfrissen: { label: "Opfrissen", uitleg: "Een paar vragen uit vorige lessen, groot op het digibord." },
   digibord: { label: "Digibordscherm", uitleg: "Lesdoelen, opdracht, klok en code op één scherm." },
+  mijnoefeningen: {
+    label: "Mijn oefeningen",
+    uitleg:
+      "Aangemelde cursisten vinden terug wat ze openden, volgen een map van hun leraar en zien wanneer ze het laatst oefenden.",
+  },
+  zelfmaken: {
+    label: "Zelf maken",
+    uitleg:
+      "Aangemelde cursisten typen een eigen lijst met woorden of vragen en oefenen ermee. Alleen zijzelf zien die lijst.",
+  },
   herhalen: {
     label: "Gespreid herhalen",
     uitleg: "Aangemelde cursisten krijgen flashcards terug op het juiste moment.",

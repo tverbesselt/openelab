@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Share2, CalendarClock, CalendarPlus, Printer, Trophy, Presentation, Pencil } from "lucide-react";
+import { ArrowLeft, BookMarked, Share2, CalendarClock, CalendarPlus, Printer, Trophy, Presentation, Pencil } from "lucide-react";
 import { opslag, useOefening } from "@/lib/opslag";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Herhaling } from "@/lib/types";
@@ -18,6 +18,7 @@ import { useInstellingen } from "@/lib/instellingen/InstellingenProvider";
 import { Uitgeschakeld } from "@/components/FunctiePoort";
 import { GeenVerbinding, Melding } from "@/components/Melding";
 import { VOLSCHERM_KLASSE, VolledigSchermKnop, useVolledigScherm } from "@/components/VolledigScherm";
+import { onthoudTerugNaAanmelden } from "@/lib/mijnOefeningen";
 import { adresBuitenIframe, useIngesloten, useLandingVanuitMoodle } from "@/lib/inbed";
 import { PuntenAanbieder } from "@/werkvormen/gedeeld/Punten";
 import { usePuntenVoor } from "@/werkvormen/gedeeld/usePuntenVoor";
@@ -27,10 +28,11 @@ export default function OefenPage() {
   const router = useRouter();
   const id = params.id as string;
   const { gebruiker, isLeraar, isBeheerder } = useAuth();
-  const { isAan, magMeedoen } = useInstellingen();
+  const { isAan, magMeedoen, geladen: instellingenGeladen } = useInstellingen();
 
   const { data: exercise, laden, fout } = useOefening(id);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const gebruikerId = gebruiker?.id;
   const [volgendeKeer, setVolgendeKeer] = useState<string | null>(null);
   /** Hoeveel vragen er net in de herhaalplanning kwamen; null zolang er niets gebeurde. */
   const [ingepland, setIngepland] = useState<number | null>(null);
@@ -45,11 +47,32 @@ export default function OefenPage() {
   const punten = usePuntenVoor(exercise, isAan("punten"));
 
   /*
+   * Mijn oefeningen: een aangemelde cursist vindt deze oefening later terug zonder code.
+   * Eén keer per bezoek, en pas als zeker is dat de beheerder het niet uitzette.
+   */
+  const mijnAan = gebruiker?.rol === "cursist" && instellingenGeladen && isAan("mijnoefeningen");
+  const [opPlank, setOpPlank] = useState(false);
+  const gemeld = useRef<string | null>(null);
+  const opent = !!exercise && !exercise.verwijderdOp && magMeedoen(exercise.type);
+  const titel = exercise?.title;
+  const type = exercise?.type;
+
+  useEffect(() => {
+    if (!mijnAan || !opent || !gebruikerId || !titel || !type || gemeld.current === id) return;
+    gemeld.current = id;
+    opslag
+      .meldGeopend(gebruikerId, { id, title: titel, type })
+      .then(() => setOpPlank(true))
+      .catch(() => {
+        // Lukt het niet, dan oefent de cursist gewoon verder; alleen het terugvinden valt weg.
+      });
+  }, [mijnAan, opent, gebruikerId, id, titel, type]);
+
+  /*
    * De herhaalplanning van deze persoon, één keer opgehaald. Elk zelfoordeel werkt ze
    * hier bij, zodat de kaart op het juiste moment terugkomt (gespreid herhalen).
    */
   const planning = useRef<Map<string, Herhaling>>(new Map());
-  const gebruikerId = gebruiker?.id;
 
   useEffect(() => {
     if (!gebruikerId) return;
@@ -329,6 +352,36 @@ export default function OefenPage() {
               Open Open E-lab in een nieuw venster
             </a>{" "}
             en meld je aan met je schoolaccount. Dan komen de vragen op het juiste moment terug.
+          </span>
+        </p>
+      )}
+
+      {opPlank && (
+        <p className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2" role="status">
+          <BookMarked className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            Deze oefening staat bij{" "}
+            <Link href="/mijn-oefeningen" className="font-bold text-merk-900 hover:underline">
+              Mijn oefeningen
+            </Link>
+            . Zo vind je ze de volgende keer terug zonder code.
+          </span>
+        </p>
+      )}
+
+      {!gebruikerId && !ingesloten && isAan("mijnoefeningen") && (
+        <p className="max-w-lg mx-auto text-xs text-slate-500 flex items-start gap-2">
+          <BookMarked className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            Wil je deze oefening later terugvinden zonder code?{" "}
+            <Link
+              href="/aanmelden"
+              onClick={() => onthoudTerugNaAanmelden(`/oefen/${id}`)}
+              className="font-bold text-merk-900 hover:underline"
+            >
+              Meld je aan met je schoolaccount
+            </Link>
+            .
           </span>
         </p>
       )}

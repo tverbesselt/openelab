@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { ShareModal } from "@/components/ShareModal";
 import { Studietip } from "@/components/Studietip";
-import { opslag, useMateriaal, useHerhalingen } from "@/lib/opslag";
+import { opslag, useMateriaal, useHerhalingen, useMijnOefeningen } from "@/lib/opslag";
+import { LijstRegel, MapRegel, PlankRegel } from "@/components/MijnOefeningen";
 import { aanDeBeurt, datumInWoorden, volgendeBeurt } from "@/lib/herhalen";
 import { useAuth, type Gebruiker } from "@/lib/auth/AuthProvider";
 import { Lesmap, OefeningKort } from "@/lib/types";
@@ -387,6 +388,11 @@ function CursistStart({ gebruiker }: { gebruiker: Gebruiker | null }) {
   const [zoekt, setZoekt] = useState(false);
 
   const volledig = code.length === 6;
+  // Wie aangemeld is en al iets opende, wil eerst verder waar hij was. De code blijft, kleiner.
+  const mijn = useMijnOefeningen();
+  const { magMeedoen, isAan } = useInstellingen();
+  const recent = mijn.plank.filter((item) => magMeedoen(item.type)).slice(0, 3);
+  const heeftEigen = mijn.aan && (recent.length > 0 || mijn.gevolgd.length > 0 || mijn.lijsten.length > 0);
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -412,17 +418,75 @@ function CursistStart({ gebruiker }: { gebruiker: Gebruiker | null }) {
     }
   };
 
+  // Even wachten op de eigen lijst, anders verspringt de pagina zodra ze binnenkomt.
+  if (mijn.aan && mijn.laden) return <div className="h-64" aria-hidden />;
+
   return (
     <div className="max-w-3xl mx-auto space-y-10 u-fade">
 
-      {/* Hero: de code speelt de hoofdrol */}
-      <section className="u-teal-gradient rounded-3xl px-6 py-10 sm:px-10 sm:py-12 text-center text-white">
-        {gebruiker && (
+      {heeftEigen && gebruiker && (
+        <>
+          <header className="pt-2">
+            <p className="text-sm text-slate-600 mb-1.5">Dag {gebruiker.naam.split(" ")[0]}</p>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-merk-900 tracking-tight">
+              Waar wil je mee verder?
+            </h1>
+          </header>
+
+          <HerhaalBlok />
+
+          <section aria-labelledby="verder-titel">
+            <div className="flex items-baseline justify-between gap-4 mb-2">
+              <h2 id="verder-titel" className="text-xs font-bold uppercase tracking-[0.12em] text-slate-600">
+                Verder oefenen
+              </h2>
+              <Link
+                href="/mijn-oefeningen"
+                className="text-xs font-bold text-merk-900 hover:text-merk transition-colors"
+              >
+                Al mijn oefeningen
+              </Link>
+            </div>
+            <ul className="divide-y divide-slate-200 border-y border-slate-200">
+              {mijn.gevolgd.slice(0, 2).map((map) => (
+                <MapRegel key={map.id} map={map} />
+              ))}
+              {recent.map((item) => (
+                <PlankRegel key={item.id} item={item} />
+              ))}
+              {mijn.lijsten.slice(0, 2).map((lijst) => (
+                <LijstRegel key={lijst.id} lijst={lijst} />
+              ))}
+            </ul>
+            {mijn.zelfMaken && (
+              <Link
+                href="/mijn-oefeningen/maken"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-merk-900 hover:underline"
+              >
+                <Plus className="w-4 h-4" />
+                Maak een eigen lijst
+              </Link>
+            )}
+          </section>
+        </>
+      )}
+
+      {/* Hero: de code speelt de hoofdrol, tot de cursist eigen oefeningen heeft */}
+      <section
+        className={`u-teal-gradient rounded-3xl text-center text-white ${
+          heeftEigen ? "px-6 py-7 sm:px-10 sm:py-8" : "px-6 py-10 sm:px-10 sm:py-12"
+        }`}
+      >
+        {gebruiker && !heeftEigen && (
           <p className="text-sm text-white/85 mb-2">Dag {gebruiker.naam.split(" ")[0]}</p>
         )}
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-3">
-          Klaar om te oefenen?
-        </h1>
+        {heeftEigen ? (
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight mb-2">Een nieuwe code?</h2>
+        ) : (
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-3">
+            Klaar om te oefenen?
+          </h1>
+        )}
         <p className="text-sm sm:text-base text-white/85 max-w-md mx-auto">
           Vul de code in die je van je leraar kreeg, of scan de QR-code op het scherm. Oefenen mag
           zo vaak je wil.
@@ -475,13 +539,35 @@ function CursistStart({ gebruiker }: { gebruiker: Gebruiker | null }) {
         </form>
       </section>
 
-      <HerhaalBlok />
+      {!heeftEigen && <HerhaalBlok />}
+
+      {mijn.aan && !heeftEigen && !mijn.laden && (
+        <p className="text-center text-sm text-slate-600">
+          Wat je opent, vind je later terug bij{" "}
+          <Link href="/mijn-oefeningen" className="font-bold text-merk-900 hover:underline">
+            Mijn oefeningen
+          </Link>
+          , zonder code.
+          {mijn.zelfMaken && (
+            <>
+              {" "}
+              Of{" "}
+              <Link href="/mijn-oefeningen/maken" className="font-bold text-merk-900 hover:underline">
+                maak een eigen lijst
+              </Link>{" "}
+              om mee te oefenen.
+            </>
+          )}
+        </p>
+      )}
 
       <Studietip plek="cursist-start" meer />
 
       {!gebruiker && (
         <p className="text-center text-xs text-slate-600">
-          Geef je les met Open E-lab?{" "}
+          {isAan("mijnoefeningen")
+            ? "Wil je je oefeningen terugvinden, of geef je les met Open E-lab? "
+            : "Geef je les met Open E-lab? "}
           <Link href="/aanmelden" className="font-bold text-merk-900 hover:underline">
             Meld je aan met je schoolaccount
           </Link>

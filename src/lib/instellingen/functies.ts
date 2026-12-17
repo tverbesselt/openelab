@@ -20,6 +20,8 @@ export type ExtraFunctie =
   | "herhalen"
   | "afdrukken"
   | "punten"
+  | "mijnoefeningen"
+  | "zelfmaken"
   | "inlezen"
   | "audiotekst"
   | "schrijfhulp";
@@ -47,7 +49,7 @@ export const FUNCTIEGROEPEN: Functiegroep[] = [
   { id: "activeren", functies: werkvormenVan("activate") },
   { id: "live", functies: ["snellevraag", "begripsmeter", "wedstrijd", "bord"] },
   { id: "klastools", functies: [...werkvormenVan("facilitate"), "opfrissen", "digibord"] },
-  { id: "cursist", functies: ["herhalen", "afdrukken", "punten"] },
+  { id: "cursist", functies: ["mijnoefeningen", "zelfmaken", "herhalen", "afdrukken", "punten"] },
   // Werkt pas met een sleutel van OpenAI (Beheer > OpenAI). Zonder sleutel blijven de knoppen weg.
   { id: "spraak", functies: ["inlezen", "audiotekst", "schrijfhulp"] },
 ];
@@ -66,6 +68,8 @@ export function isExtraFunctie(id: FunctieId): id is ExtraFunctie {
     "herhalen",
     "afdrukken",
     "punten",
+    "mijnoefeningen",
+    "zelfmaken",
     "inlezen",
     "audiotekst",
     "schrijfhulp",
@@ -78,6 +82,8 @@ export function isExtraFunctie(id: FunctieId): id is ExtraFunctie {
  */
 export const HANGT_AF_VAN: Partial<Record<FunctieId, FunctieId>> = {
   wedstrijd: "quiz",
+  // Een eigen lijst staat bij Mijn oefeningen: zonder die plek is er niets om ze te bewaren.
+  zelfmaken: "mijnoefeningen",
   // De schrijfassistent hoort bij de schrijfopdracht.
   schrijfhulp: "schrijven",
 };

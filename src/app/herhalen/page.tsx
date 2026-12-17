@@ -14,6 +14,7 @@ import {
   type Zelfoordeel,
 } from "@/lib/herhalen";
 import { kaartVoorHerhaling, talenVoorHerhaling } from "@/lib/herhaalkaarten";
+import { isEigenLijstId, lijstAlsOefening } from "@/lib/eigenLijsten";
 import { FlashcardPlayer } from "@/werkvormen/flashcard/FlashcardPlayer";
 import { Studietip } from "@/components/Studietip";
 import { FunctiePoort } from "@/components/FunctiePoort";
@@ -51,7 +52,22 @@ function HerhalenPaginaInhoud() {
     (async () => {
       planning.current = new Map(herhalingen.map((h) => [h.id, h]));
       const ids = [...new Set(vandaagAanDeBeurt.map((h) => h.oefeningId))];
-      const geladen = await Promise.all(ids.map((exId) => opslag.oefening(exId).catch(() => null)));
+      const uid = gebruiker?.id;
+      const naam = gebruiker?.naam ?? "";
+      const geladen = await Promise.all(
+        ids.map((exId): Promise<Exercise | null> => {
+          // Een eigen lijst staat onder het account van de cursist, niet bij het materiaal van leraren.
+          if (isEigenLijstId(exId)) {
+            return uid
+              ? opslag
+                  .eigenLijst(uid, exId)
+                  .then((lijst) => (lijst ? lijstAlsOefening(lijst, naam) : null))
+                  .catch(() => null)
+              : Promise.resolve(null);
+          }
+          return opslag.oefening(exId).catch(() => null);
+        })
+      );
       if (!actief) return;
 
       const perId = new Map<string, Exercise>();
@@ -72,7 +88,7 @@ function HerhalenPaginaInhoud() {
     return () => {
       actief = false;
     };
-  }, [laden, herhalingen, vandaagAanDeBeurt]);
+  }, [laden, herhalingen, vandaagAanDeBeurt, gebruiker?.id, gebruiker?.naam]);
 
   const onthoud = useCallback(
     (kaartId: string, oordeel: Zelfoordeel) => {

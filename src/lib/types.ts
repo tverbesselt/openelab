@@ -774,3 +774,25 @@ export interface Quizresultaat {
   aantalVragen: number;
   op: string;
 }
+
+/**
+ * Een oefening in "Mijn oefeningen" van een cursist: wat hij aangemeld opende. Het id is dat
+ * van de oefening. Alleen de cursist zelf leest dit.
+ */
+export interface PlankItem {
+  id: string;
+  /** De titel van toen de cursist ze het laatst opende. */
+  titel: string;
+  type: ExerciseType;
+  toegevoegdOp: string;
+  laatstGeopend: string;
+  /** Hoe vaak de cursist de oefening opende. */
+  keren: number;
+}
+
+/** Een map van een leraar die de cursist volgt. Het id is dat van de map. */
+export interface GevolgdeMap {
+  id: string;
+  titel: string;
+  sinds: string;
+}

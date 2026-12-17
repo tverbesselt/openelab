@@ -93,7 +93,7 @@ export function Testers() {
         icon: FlaskConical,
         titel: "Testers",
         uitleg:
-          "Collega's die een werkvorm of functie uitproberen voor ze er voor iedereen is. Zij zien ook wat hierboven uit staat met \"Open voor testers\" aangevinkt. Wil je zelf mee testen, zet dan ook je eigen adres in de lijst.",
+          "Collega's die een werkvorm of functie uitproberen voor ze er voor iedereen is. Zij zien ook wat hierboven uit staat met \"Open voor testers\" aangevinkt. Wil je zelf mee testen, zet dan ook je eigen adres in de lijst. Voor wat cursisten zelf gebruiken, zoals Mijn oefeningen, kan je ook het account van een cursist toevoegen.",
         demo: "Demomodus: in de demo is de leraar altijd tester. Deze lijst blijft alleen in deze browser bewaard.",
         rol: "tester",
         naToevoegen: "Dat geldt zodra die collega Open E-lab opnieuw opent.",

@@ -2,6 +2,8 @@ import type {
   Beheerder,
   BordItem,
   Exercise,
+  GevolgdeMap,
+  PlankItem,
   OefeningKort,
   Herhaling,
   RaceVoortgang,
@@ -18,6 +20,7 @@ import type {
 } from "@/lib/types";
 import { vulInhoudAan } from "@/lib/oefeningInhoud";
 import { SCHRIJFWERK_BEWAARDAGEN, type Schrijfwerk } from "@/lib/schrijven";
+import type { EigenLijst } from "@/lib/eigenLijsten";
 import type { Databank, Document, Schrijfactie, Waar } from "./databank";
 import type { Opslag, CodeDoel } from "./types";
 
@@ -50,6 +53,9 @@ import type { Opslag, CodeDoel } from "./types";
  *   sessies/{pincode}/tekeningen/{apparaat}_{nr}  teken uit je geheugen: één tekening per opdracht
  *   herhalingen/{uid}/items/{id}    de eigen herhaalplanning van een cursist
  *   racevoortgang/{uid}/items/{oefening}  hoe ver een cursist staat in een Woordrace
+ *   cursisten/{uid}/plank/{oefeningId}  Mijn oefeningen: wat de cursist opende
+ *   cursisten/{uid}/gevolgd/{mapId} Mijn oefeningen: de mappen die de cursist volgt
+ *   cursisten/{uid}/lijsten/{id}    een eigen lijst van de cursist, alleen voor hem
  *
  * Dat een toestel maar één keer stemt, of dat een bord gesloten is, bewaakt de databank:
  * bij Firestore de regels, in de demomodus lokaleRegels.ts.
@@ -66,6 +72,7 @@ const BEHEERDERS = "beheerders";
 const TESTERS = "testers";
 const VAKGROEPEN = "vakgroepen";
 const LERAREN = "leraren";
+const CURSISTEN = "cursisten";
 
 /** Hoe lang verwijderd materiaal in de prullenbak blijft voor het voorgoed verdwijnt. */
 export const PRULLENBAK_DAGEN = 30;
@@ -745,6 +752,85 @@ export function maakOpslag(db: Databank, kortVan: (ex: Exercise) => OefeningKort
           bijgewerkt: new Date().toISOString(),
         },
       });
+    },
+
+    /* Mijn oefeningen */
+
+    async plank(gebruikerId) {
+      const lijst = await db.lijst<Omit<PlankItem, "id">>(`${CURSISTEN}/${gebruikerId}/plank`);
+      return lijst
+        .map(({ id, data }): PlankItem => ({ ...data, id }))
+        .sort((a, b) => b.laatstGeopend.localeCompare(a.laatstGeopend));
+    },
+
+    async meldGeopend(gebruikerId, oefening) {
+      const pad = `${CURSISTEN}/${gebruikerId}/plank/${oefening.id}`;
+      const bestaand = await db.lees<Omit<PlankItem, "id">>(pad);
+      const nu = new Date().toISOString();
+      await db.schrijf({
+        soort: "zet",
+        pad,
+        data: {
+          titel: oefening.title.slice(0, 200),
+          type: oefening.type,
+          toegevoegdOp: bestaand?.toegevoegdOp ?? nu,
+          laatstGeopend: nu,
+          keren: (bestaand?.keren ?? 0) + 1,
+        },
+      });
+    },
+
+    async haalVanPlank(gebruikerId, oefeningId) {
+      await db.schrijf({ soort: "wis", pad: `${CURSISTEN}/${gebruikerId}/plank/${oefeningId}` });
+    },
+
+    async gevolgdeMappen(gebruikerId) {
+      const lijst = await db.lijst<Omit<GevolgdeMap, "id">>(`${CURSISTEN}/${gebruikerId}/gevolgd`);
+      return lijst
+        .map(({ id, data }): GevolgdeMap => ({ ...data, id }))
+        .sort((a, b) => a.titel.localeCompare(b.titel, "nl"));
+    },
+
+    async volgMap(gebruikerId, map) {
+      await db.schrijf({
+        soort: "zet",
+        pad: `${CURSISTEN}/${gebruikerId}/gevolgd/${map.id}`,
+        data: { titel: map.title.slice(0, 200), sinds: new Date().toISOString() },
+      });
+    },
+
+    async ontvolgMap(gebruikerId, mapId) {
+      await db.schrijf({ soort: "wis", pad: `${CURSISTEN}/${gebruikerId}/gevolgd/${mapId}` });
+    },
+
+    /* Eigen lijsten */
+
+    async eigenLijsten(gebruikerId) {
+      const lijst = await db.lijst<Omit<EigenLijst, "id">>(`${CURSISTEN}/${gebruikerId}/lijsten`);
+      return lijst
+        .map(({ id, data }): EigenLijst => ({ ...data, id }))
+        .sort((a, b) => b.bijgewerktOp.localeCompare(a.bijgewerktOp));
+    },
+
+    async eigenLijst(gebruikerId, id) {
+      const data = await db.lees<Omit<EigenLijst, "id">>(`${CURSISTEN}/${gebruikerId}/lijsten/${id}`);
+      return data ? { ...data, id } : null;
+    },
+
+    async bewaarEigenLijst(gebruikerId, lijst) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- het id is de documentnaam
+      const { id, ...data } = lijst;
+      await db.schrijf({ soort: "zet", pad: `${CURSISTEN}/${gebruikerId}/lijsten/${lijst.id}`, data });
+    },
+
+    async wisEigenLijst(gebruikerId, id) {
+      // Kaarten van een lijst die weg is, hoeven niet meer terug te komen bij het herhalen.
+      const herhalingen = await gegevens<Herhaling>(`${HERHALINGEN}/${gebruikerId}/items`).catch(() => []);
+      const acties: Schrijfactie[] = herhalingen
+        .filter((h) => h.oefeningId === id)
+        .slice(0, PER_KEER - 1)
+        .map((h) => ({ soort: "wis", pad: `${HERHALINGEN}/${gebruikerId}/items/${h.id}` }));
+      await db.schrijf({ soort: "wis", pad: `${CURSISTEN}/${gebruikerId}/lijsten/${id}` }, ...acties);
     },
   };
 }

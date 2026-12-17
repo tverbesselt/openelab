@@ -3,8 +3,9 @@
 import { useCallback, useMemo } from "react";
 import { firebaseConfigured, getDb, leesLos } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { Exercise, Herhaling, Lesmap, OefeningKort, Vakgroep } from "@/lib/types";
+import { Exercise, GevolgdeMap, Herhaling, Lesmap, OefeningKort, PlankItem, Vakgroep } from "@/lib/types";
 import { kortVan } from "@/lib/oefeningKort";
+import type { EigenLijst } from "@/lib/eigenLijsten";
 import { maakLokaleDatabank } from "./lokaal";
 import { maakFirestoreDatabank } from "./firestore";
 import { maakOpslag } from "./opslag";
@@ -51,6 +52,12 @@ const VEROUDERT: Partial<Record<keyof Opslag, string[]>> = {
   verplaatsOefening: ["mappen:", "orgmappen:", "map:"],
   bewaarHerhaling: ["herhalingen:"],
   bewaarHerhalingen: ["herhalingen:"],
+  meldGeopend: ["plank:"],
+  haalVanPlank: ["plank:"],
+  volgMap: ["gevolgd:"],
+  ontvolgMap: ["gevolgd:"],
+  bewaarEigenLijst: ["lijsten:", "lijst:"],
+  wisEigenLijst: ["lijsten:", "lijst:", "herhalingen:"],
   maakVakgroep: ["vakgroepen:", "overzicht:"],
   wijzigVakgroep: ["vakgroepen:", "overzicht:"],
   verlaatVakgroep: ["vakgroepen:", "overzicht:"],
@@ -196,7 +203,58 @@ export function useHerhalingen() {
   return { herhalingen: planning.data ?? GEEN, laden: planning.laden, vernieuw: planning.vernieuw };
 }
 
+/**
+ * "Mijn oefeningen" van de aangemelde cursist: wat hij opende en de mappen die hij volgt.
+ * Leeg voor een leraar, voor wie niet aangemeld is, en zolang de beheerder het uit laat.
+ */
+export function useMijnOefeningen() {
+  const { wacht, kijker, wie, isLeraar } = useKijker();
+  const { isAan, geladen } = useInstellingen();
+  const id = kijker?.id;
+  const aan = !!id && !isLeraar && isAan("mijnoefeningen");
+  const wachtNog = wacht || !geladen;
+  const plank = useGegevens<PlankItem[]>(wachtNog ? null : `plank:${aan ? wie : "niemand"}`, () =>
+    aan ? opslag.plank(id) : Promise.resolve([])
+  );
+  const gevolgd = useGegevens<GevolgdeMap[]>(wachtNog ? null : `gevolgd:${aan ? wie : "niemand"}`, () =>
+    aan ? opslag.gevolgdeMappen(id) : Promise.resolve([])
+  );
+  // Eigen lijsten: alleen als de beheerder ook "Zelf maken" aan liet.
+  const zelfMaken = aan && isAan("zelfmaken");
+  const lijsten = useGegevens<EigenLijst[]>(wachtNog ? null : `lijsten:${zelfMaken ? wie : "niemand"}`, () =>
+    zelfMaken ? opslag.eigenLijsten(id) : Promise.resolve([])
+  );
+  return {
+    /** Mag deze persoon eigen lijsten maken? */
+    zelfMaken,
+    lijsten: lijsten.data ?? (GEEN as EigenLijst[]),
+    setLijsten: lijsten.zet,
+    /** Mag deze persoon Mijn oefeningen gebruiken? */
+    aan,
+    plank: plank.data ?? (GEEN as PlankItem[]),
+    gevolgd: gevolgd.data ?? (GEEN as GevolgdeMap[]),
+    laden: plank.laden || gevolgd.laden || lijsten.laden,
+    fout: plank.fout || gevolgd.fout || lijsten.fout ? LAADFOUT : null,
+    setPlank: plank.zet,
+    setGevolgd: gevolgd.zet,
+  };
+}
+
 /** Eén oefening op haar id: undefined zolang ze laadt, null als ze niet bestaat. */
 export function useOefening(id: string) {
   return useGegevens<Exercise | null>(`oefening:${id}`, () => opslag.oefening(id));
+}
+
+/**
+ * Eén eigen lijst van de aangemelde cursist: undefined zolang ze laadt, null als ze niet
+ * bestaat of als eigen lijsten voor deze persoon niet aan staan.
+ */
+export function useEigenLijst(id: string) {
+  const { wacht, kijker, wie, isLeraar } = useKijker();
+  const { isAan, geladen } = useInstellingen();
+  const gebruikerId = kijker?.id;
+  const aan = !!gebruikerId && !isLeraar && isAan("zelfmaken");
+  return useGegevens<EigenLijst | null>(wacht || !geladen ? null : `lijst:${aan ? wie : "niemand"}:${id}`, () =>
+    aan ? opslag.eigenLijst(gebruikerId, id) : Promise.resolve(null)
+  );
 }

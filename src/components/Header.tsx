@@ -23,6 +23,9 @@ export function Header() {
       ]
     : [
         { href: "/", label: "Start" },
+        // Alleen voor een aangemelde cursist: zonder account hangt er niets aan.
+        ...(gebruiker && isAan("mijnoefeningen") ? [{ href: "/mijn-oefeningen", label: "Mijn oefeningen" }] : []),
+        ...(gebruiker && isAan("herhalen") ? [{ href: "/herhalen", label: "Herhalen" }] : []),
         ...(instellingen.tips.cursisten ? [{ href: "/slim-oefenen", label: "Slim oefenen" }] : []),
       ];
 

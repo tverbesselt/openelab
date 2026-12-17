@@ -11,6 +11,7 @@ rules_version = '2';
 //    in grootte, en alleen de leraar die het materiaal maakte, kan het lezen.
 //  - Wat een cursist over zijn eigen leren bijhoudt (gespreid herhalen), blijft van hem:
 //    niemand anders kan het lezen, ook de leraar niet.
+//  - Hetzelfde geldt voor zijn lijst "Mijn oefeningen": wat hij opende en welke mappen hij volgt.
 //  - Wat een leraar voor zichzelf bewaart (zijn klaslijst, zijn digibord), leest alleen hij.
 
 service cloud.firestore {
@@ -56,6 +57,20 @@ service cloud.firestore {
       let patroon = t.get('cursistPatroon', '');
       return domein in t.get('leraarDomeinen', [])
         && (patroon == '' || !email().matches(patroon));
+    }
+
+    // Een cursist: aangemeld met toegang, en geen leraar. Zelfde logica als bepaalRol().
+    function isCursist() {
+      return email() != '' && !isBeheerder() && isCursistVolgensToegang(toegang());
+    }
+
+    function isCursistVolgensToegang(t) {
+      let domein = email().split('@')[1];
+      let patroon = t.get('cursistPatroon', '');
+      let opLeraarDomein = domein in t.get('leraarDomeinen', []);
+      let opCursistDomein = '*' in t.get('cursistDomeinen', []) || domein in t.get('cursistDomeinen', []);
+      return (opLeraarDomein || opCursistDomein)
+        && (!opLeraarDomein || (patroon != '' && email().matches(patroon)));
     }
 
     function isEigenaar(data) {
@@ -334,9 +349,10 @@ service cloud.firestore {
 
     // Een tester ziet in de app ook de werkvormen en functies die uit staan maar open zijn
     // voor testers (instellingen/app, veld `test`). Dat bepaalt alleen wat de app toont: de
-    // lijst geeft geen extra rechten in deze regels.
+    // lijst geeft geen extra rechten in deze regels. Ook een cursist kan tester zijn, voor
+    // wat cursisten zelf gebruiken: zo probeert een proefklas het uit.
     match /testers/{adres} {
-      allow get: if isLeraar() && (adres == email() || isBeheerder());
+      allow get: if ((isLeraar() || isCursist()) && adres == email()) || isBeheerder();
       allow list: if isBeheerder();
       allow create: if isBeheerder()
         && adres == adres.lower()
@@ -723,6 +739,66 @@ service cloud.firestore {
         && request.resource.data.stand is map
         && request.resource.data.stand.size() <= 300
         && tekst(request.resource.data.bijgewerkt, 40);
+    }
+
+    /* ── Mijn oefeningen: van de cursist, voor de cursist ────────────────── */
+
+    // Wat een aangemelde cursist opende, en de mappen van zijn leraar die hij volgt. Zo vindt
+    // hij zijn oefeningen terug zonder code. Niemand anders leest dit, ook de leraar niet.
+    match /cursisten/{gebruiker}/plank/{oefeningId} {
+      allow read, delete: if isCursist() && request.auth.uid == gebruiker;
+      allow create, update: if isCursist()
+        && request.auth.uid == gebruiker
+        && request.resource.data.keys().hasOnly(['titel', 'type', 'toegevoegdOp', 'laatstGeopend', 'keren'])
+        && tekst(request.resource.data.titel, 200)
+        && tekst(request.resource.data.type, 40)
+        && tekst(request.resource.data.toegevoegdOp, 40)
+        && tekst(request.resource.data.laatstGeopend, 40)
+        && request.resource.data.keren is int
+        && request.resource.data.keren >= 1
+        && request.resource.data.keren <= 100000;
+    }
+
+    match /cursisten/{gebruiker}/gevolgd/{mapId} {
+      allow read, delete: if isCursist() && request.auth.uid == gebruiker;
+      allow create, update: if isCursist()
+        && request.auth.uid == gebruiker
+        && request.resource.data.keys().hasOnly(['titel', 'sinds'])
+        && tekst(request.resource.data.titel, 200)
+        && tekst(request.resource.data.sinds, 40);
+    }
+
+    // Eigen lijsten van een cursist: woorden of vragen die hij zelf intypt om mee te oefenen.
+    // Strikt privé: geen code, in geen enkele lijst van iemand anders, en niemand anders
+    // opent ze. Maken en aanpassen kan alleen zolang de beheerder "Zelf maken" en
+    // "Mijn oefeningen" aan laat (of open zet voor testers en de cursist tester is). Lezen
+    // en wissen kan altijd: wat van de cursist is, blijft van hem.
+    match /cursisten/{gebruiker}/lijsten/{lijstId} {
+      function staatAan(functie) {
+        let pad = /databases/$(database)/documents/instellingen/app;
+        return !exists(pad)
+          || !(functie in get(pad).data.get('uit', []))
+          || (functie in get(pad).data.get('test', [])
+              && exists(/databases/$(database)/documents/testers/$(email())));
+      }
+
+      allow read, delete: if isCursist() && request.auth.uid == gebruiker;
+      allow create, update: if isCursist()
+        && request.auth.uid == gebruiker
+        && staatAan('zelfmaken')
+        && staatAan('mijnoefeningen')
+        && lijstId.matches('^eigen-[A-Za-z0-9]{6,40}$')
+        && request.resource.data.keys().hasOnly(['titel', 'taal', 'betekenisTaal', 'kaarten', 'gemaaktOp', 'bijgewerktOp'])
+        && request.resource.data.keys().hasAll(['titel', 'taal', 'betekenisTaal', 'kaarten', 'gemaaktOp', 'bijgewerktOp'])
+        && tekst(request.resource.data.titel, 100)
+        && request.resource.data.titel.size() >= 1
+        && tekst(request.resource.data.taal, 20)
+        && tekst(request.resource.data.betekenisTaal, 20)
+        && request.resource.data.kaarten is list
+        && request.resource.data.kaarten.size() >= 2
+        && request.resource.data.kaarten.size() <= 200
+        && tekst(request.resource.data.gemaaktOp, 40)
+        && tekst(request.resource.data.bijgewerktOp, 40);
     }
 
     /* ── Al de rest: dicht ───────────────────────────────────────────────── */

@@ -23,7 +23,7 @@ import {
   Copy,
   Download,
 } from "lucide-react";
-import { opslag, generateShortCode, useMateriaal } from "@/lib/opslag";
+import { opslag, generateShortCode, useMateriaal, useMijnOefeningen } from "@/lib/opslag";
 import { useGegevens } from "@/lib/gegevens";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { Exercise, Lesmap, OefeningKort } from "@/lib/types";
@@ -154,6 +154,28 @@ export default function MapPagina() {
   /** De eigen mappen van wie kijkt: daar kan een kopie uit een organisatiemap in. */
   const mijnMappen = useMemo(() => eigenMappen(mappen, gebruiker), [mappen, gebruiker]);
   const magKopieren = isLeraar && isOrgMap && !!gebruiker;
+
+  /* ── Een cursist volgt de map: ze staat dan bij Mijn oefeningen ───────── */
+  const mijn = useMijnOefeningen();
+  const volgt = mijn.gevolgd.some((m) => m.id === id);
+  const wisselVolgen = async () => {
+    if (!map || !gebruiker || bezig) return;
+    setBezig(true);
+    setFout("");
+    try {
+      if (volgt) {
+        await opslag.ontvolgMap(gebruiker.id, map.id);
+        mijn.setGevolgd(mijn.gevolgd.filter((m) => m.id !== map.id));
+      } else {
+        await opslag.volgMap(gebruiker.id, map);
+        mijn.setGevolgd([...mijn.gevolgd, { id: map.id, titel: map.title, sinds: new Date().toISOString() }]);
+      }
+    } catch {
+      setFout("Dat is niet gelukt. Kijk je verbinding na en probeer opnieuw.");
+    } finally {
+      setBezig(false);
+    }
+  };
 
   /** Een map herken je in een keuzelijst aan haar volledige pad. */
   const mapNaam = (m: Lesmap) => mapPadTekst(soortMappen, m.id) || m.title;
@@ -591,6 +613,36 @@ export default function MapPagina() {
           )
         )}
       </header>
+
+      {mijn.aan && !mijn.laden && (
+        <div className="rounded-2xl border border-merk/40 bg-merk-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="text-sm text-slate-700 flex-1" role="status">
+            {volgt ? (
+              <>
+                Je volgt deze map. Je vindt ze terug bij{" "}
+                <Link href="/mijn-oefeningen" className="font-bold text-merk-900 hover:underline">
+                  Mijn oefeningen
+                </Link>
+                .
+              </>
+            ) : (
+              "Volg deze map, dan vind je ze terug zonder code. Zet je leraar er iets bij, dan zie je dat vanzelf."
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={wisselVolgen}
+            disabled={bezig}
+            className={
+              volgt
+                ? "shrink-0 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-merk-800 text-merk-900 font-bold text-sm transition-colors disabled:opacity-50"
+                : "shrink-0 px-4 py-2.5 rounded-xl bg-merk-800 hover:bg-merk-900 text-white font-bold text-sm transition-colors disabled:opacity-50"
+            }
+          >
+            {volgt ? "Niet meer volgen" : "Volg deze map"}
+          </button>
+        </div>
+      )}
 
       {isLeraar && inhoud.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -117,6 +117,8 @@ describe("testers", () => {
     await assertSucceeds(deleteDoc(doc(beheerder, "testers", EMAIL.beheerder.toLowerCase())));
     await assertFails(setDoc(doc(beheerder, "testers", "geen-adres"), nieuw));
     await assertFails(setDoc(doc(beheerder, "testers", "Sofie.Peeters@voorbeeld.school"), nieuw));
+    // Ook een cursist kan tester zijn: zo probeert een proefklas Mijn oefeningen uit.
+    await assertSucceeds(setDoc(doc(beheerder, "testers", "s123456@voorbeeld.school"), nieuw));
     await assertFails(setDoc(doc(beheerder, "testers", "jjanssens@voorbeeld.school"), { ...nieuw, rol: "x" }));
     await assertFails(updateDoc(doc(beheerder, "testers", EMAIL.leraar), { op: "later" }));
   });
@@ -132,6 +134,19 @@ describe("testers", () => {
     // Wie tester is, krijgt geen rechten van een beheerder.
     await assertFails(setDoc(doc(leraar, "instellingen", "app"), INSTELLINGEN));
     await assertFails(getDoc(doc(db(omgeving, "anoniem"), "testers", EMAIL.leraar)));
+  });
+
+  it("een cursist leest alleen zijn eigen vermelding", async () => {
+    await metRegelsUit(omgeving, async (d) => {
+      await setDoc(doc(d, "testers", EMAIL.cursist.toLowerCase()), nieuw);
+      await setDoc(doc(d, "testers", EMAIL.leraar), nieuw);
+    });
+    const cursist = db(omgeving, "cursist");
+    await assertSucceeds(getDoc(doc(cursist, "testers", EMAIL.cursist.toLowerCase())));
+    await assertFails(getDoc(doc(cursist, "testers", EMAIL.leraar)));
+    await assertFails(getDocs(collection(cursist, "testers")));
+    await assertFails(setDoc(doc(cursist, "testers", "s999@voorbeeld.school"), nieuw));
+    await assertFails(deleteDoc(doc(cursist, "testers", EMAIL.cursist.toLowerCase())));
   });
 });
 

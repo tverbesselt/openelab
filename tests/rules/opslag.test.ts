@@ -250,6 +250,59 @@ describe("materiaal", () => {
     expect(await cursist.raceVoortgang(UID.cursist, "race-1")).toEqual({ piloot: "vos", stand: { "rw-1": 3 } });
     await expect(als("leraar").raceVoortgang(UID.cursist, "race-1")).rejects.toThrow();
   });
+
+  it("Mijn oefeningen: wat de cursist opent komt op zijn plank, een map volgt hij", async () => {
+    const cursist = als("cursist");
+    await cursist.meldGeopend(UID.cursist, { id: "o1", title: "Hoofdsteden", type: "quiz" });
+    await cursist.meldGeopend(UID.cursist, { id: "o2", title: "Woorden", type: "flashcard" });
+    await cursist.meldGeopend(UID.cursist, { id: "o1", title: "Hoofdsteden van Europa", type: "quiz" });
+    const plank = await cursist.plank(UID.cursist);
+    // Laatst geopend eerst, met de teller en de nieuwste titel.
+    expect(plank.map((p) => p.id)).toEqual(["o1", "o2"]);
+    expect(plank[0]).toMatchObject({ titel: "Hoofdsteden van Europa", keren: 2 });
+    expect(plank[0].toegevoegdOp <= plank[0].laatstGeopend).toBe(true);
+
+    await cursist.haalVanPlank(UID.cursist, "o2");
+    expect((await cursist.plank(UID.cursist)).map((p) => p.id)).toEqual(["o1"]);
+
+    await cursist.volgMap(UID.cursist, { id: "m1", title: "Les 1" });
+    expect(await cursist.gevolgdeMappen(UID.cursist)).toMatchObject([{ id: "m1", titel: "Les 1" }]);
+    await cursist.ontvolgMap(UID.cursist, "m1");
+    expect(await cursist.gevolgdeMappen(UID.cursist)).toEqual([]);
+
+    await expect(als("leraar").plank(UID.cursist)).rejects.toThrow();
+    await expect(als("leraar").gevolgdeMappen(UID.cursist)).rejects.toThrow();
+  });
+
+  it("een eigen lijst: bewaren, aanpassen en wissen, met haar herhalingen erbij", async () => {
+    const cursist = als("cursist");
+    const lijst = {
+      id: "eigen-abc123def456",
+      titel: "Woorden les 3",
+      taal: "fr-FR",
+      betekenisTaal: "nl-BE",
+      kaarten: [
+        { id: "k1", voor: "maison", achter: "het huis" },
+        { id: "k2", voor: "chat", achter: "de kat" },
+      ],
+      gemaaktOp: NU,
+      bijgewerktOp: NU,
+    };
+    await cursist.bewaarEigenLijst(UID.cursist, lijst);
+    await cursist.bewaarEigenLijst(UID.cursist, { ...lijst, titel: "Woorden les 4", bijgewerktOp: "2026-10-10T10:00:00.000Z" });
+    expect(await cursist.eigenLijsten(UID.cursist)).toMatchObject([{ id: lijst.id, titel: "Woorden les 4" }]);
+    expect((await cursist.eigenLijst(UID.cursist, lijst.id))?.kaarten).toHaveLength(2);
+    expect(await cursist.eigenLijst(UID.cursist, "eigen-bestaatniet")).toBeNull();
+    await expect(als("leraar").eigenLijst(UID.cursist, lijst.id)).rejects.toThrow();
+
+    const herhaling = (oefeningId: string) =>
+      ({ id: `${oefeningId}__k1`, oefeningId, kaartId: "k1", doos: 1, volgende: "2026-10-12", bijgewerkt: NU }) as Herhaling;
+    await cursist.bewaarHerhalingen(UID.cursist, [herhaling(lijst.id), herhaling("o1")]);
+    await cursist.wisEigenLijst(UID.cursist, lijst.id);
+    expect(await cursist.eigenLijsten(UID.cursist)).toEqual([]);
+    // Alleen de kaarten van de gewiste lijst verdwijnen uit de herhaalplanning.
+    expect((await cursist.herhalingen(UID.cursist)).map((h) => h.oefeningId)).toEqual(["o1"]);
+  });
 });
 
 describe("vakgroepen en eigen instellingen", () => {

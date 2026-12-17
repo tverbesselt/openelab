@@ -41,7 +41,7 @@ export interface Gebruiker {
   rol: Rol;
   /** Leraar die instellingen en organisatiemappen mag beheren. */
   beheerder: boolean;
-  /** Leraar die ook ziet wat uit staat maar open is voor testers. */
+  /** Wie ook ziet wat uit staat maar open is voor testers. Meestal een leraar; een cursist kan het ook zijn. */
   tester: boolean;
 }
 
@@ -140,8 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const email = u.email ?? "";
       // Eerst nagaan of dit een beheerder is: een beheerder mag altijd aanmelden, ook vóór
-      // er domeinen ingesteld zijn. En meteen ook of hij tester is: anders ziet die eerst
-      // "niet beschikbaar".
+      // er domeinen ingesteld zijn. En meteen ook of hij tester is (dat kan ook een
+      // cursist zijn): anders ziet die eerst "niet beschikbaar".
       const [beheerder, tester] = email
         ? await Promise.all([isBeheerderAccount(email), isTesterAccount(email)])
         : [false, false];
@@ -204,7 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseAfmelden().catch(() => {});
   }, []);
 
-  const isTester = gebruiker?.rol === "leraar" && gebruiker.tester;
+  const isTester = !!gebruiker?.tester;
 
   return (
     <Ctx.Provider

@@ -3,6 +3,8 @@ import {
   Tester,
   BordItem,
   Exercise,
+  GevolgdeMap,
+  PlankItem,
   Herhaling,
   RaceVoortgang,
   Inzending,
@@ -20,6 +22,7 @@ import {
 } from "@/lib/types";
 import type { Schrijfwerk } from "@/lib/schrijven";
 import type { Eigenaar } from "@/lib/labels";
+import type { EigenLijst } from "@/lib/eigenLijsten";
 
 /** Waar een code van zes tekens naartoe leidt. */
 export type CodeDoel = { soort: "oefening"; id: string } | { soort: "map"; id: string };
@@ -231,6 +234,30 @@ export interface Opslag {
   /** Null zolang deze persoon de race nog niet reed. */
   raceVoortgang(gebruikerId: string, oefeningId: string): Promise<RaceVoortgang | null>;
   bewaarRaceVoortgang(gebruikerId: string, oefeningId: string, voortgang: RaceVoortgang): Promise<void>;
+
+  /* Mijn oefeningen: wat een cursist opende en de mappen die hij volgt; alleen hij leest dit */
+
+  /** Laatst geopend eerst. */
+  plank(gebruikerId: string): Promise<PlankItem[]>;
+  /**
+   * De cursist opende deze oefening: ze komt op zijn plank, of schuift er naar voren, met
+   * een keer meer op de teller.
+   */
+  meldGeopend(gebruikerId: string, oefening: Pick<Exercise, "id" | "title" | "type">): Promise<void>;
+  haalVanPlank(gebruikerId: string, oefeningId: string): Promise<void>;
+  gevolgdeMappen(gebruikerId: string): Promise<GevolgdeMap[]>;
+  volgMap(gebruikerId: string, map: Pick<Lesmap, "id" | "title">): Promise<void>;
+  ontvolgMap(gebruikerId: string, mapId: string): Promise<void>;
+
+  /* Eigen lijsten van een cursist: strikt privé, zonder code */
+
+  /** Laatst aangepast eerst. */
+  eigenLijsten(gebruikerId: string): Promise<EigenLijst[]>;
+  eigenLijst(gebruikerId: string, id: string): Promise<EigenLijst | null>;
+  /** Een nieuwe lijst, of een aangepaste in de plaats van de oude. */
+  bewaarEigenLijst(gebruikerId: string, lijst: EigenLijst): Promise<void>;
+  /** Voorgoed weg, samen met wat ervan in de herhaalplanning stond. */
+  wisEigenLijst(gebruikerId: string, id: string): Promise<void>;
 }
 
 /** Wat een leraar voor zichzelf bewaart. */
