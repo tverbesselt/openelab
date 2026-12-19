@@ -67,6 +67,15 @@ export function isJuist(gegeven: string, juist: string): boolean {
   return gegeven.trim().toLowerCase() === juist.trim().toLowerCase();
 }
 
+/**
+ * Typte de cursist het gevraagde woord? Bij "typen" staat de betekenis op het scherm en
+ * vraagt de oefening het woord dat erbij hoort. Alleen dat woord telt: wie de betekenis
+ * overtypt, heeft niets uit zijn geheugen gehaald.
+ */
+export function isWoordGetypt(gegeven: string, item: { word: string }): boolean {
+  return isJuist(gegeven, item.word);
+}
+
 /** Hoeveel letters zaten er naast? Voor een korte samenvatting onder het antwoord. */
 export function aantalAfwijkingen(stappen: Stap[]): number {
   return stappen.filter((s) => s.soort !== "gelijk").length;

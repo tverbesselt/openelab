@@ -9,7 +9,7 @@ import { MatchingPlayer } from "@/werkvormen/matching/MatchingPlayer";
 import { QuizPlayer } from "@/werkvormen/quiz/QuizPlayer";
 import { WERKVORMEN } from "@/lib/labels";
 import { spraakBeschikbaar, spreekUit, STANDAARD_TAAL } from "@/lib/spraak";
-import { vergelijk, isJuist as isJuistGespeld } from "@/lib/dictee";
+import { vergelijk, isJuist as isJuistGespeld, isWoordGetypt } from "@/lib/dictee";
 import { herkenningBeschikbaar, klonkGoed, luister, type Uitkomst } from "@/lib/uitspraak";
 import type { Zelfoordeel } from "@/lib/herhalen";
 import { Keyboard, CheckCircle2, XCircle, Volume2, Ear, Mic, MicOff } from "lucide-react";
@@ -308,10 +308,7 @@ function TypeOefening({
 
   const controleer = () => {
     if (!antwoord.trim()) return;
-    const ingevuld = antwoord.trim().toLowerCase();
-    const goed =
-      ingevuld === huidig.word.trim().toLowerCase() ||
-      ingevuld === huidig.translation.trim().toLowerCase();
+    const goed = isWoordGetypt(antwoord, huidig);
     setJuist(goed);
     ronde.oordeel(index, goed);
     setGecontroleerd(true);
