@@ -264,3 +264,23 @@ Goed om te weten:
 
 - De nieuwe werkvormen en functies staan meteen aan. Wil je ze eerst uitproberen, zet ze dan uit onder Beheer en open ze voor testers.
 - De Moodle-koppeling blijft uit tot je de omgevingsvariabelen invult. Zie [MOODLE_KOPPELING.md](MOODLE_KOPPELING.md).
+
+## 13. Bijwerken naar versie 2.3.1
+
+Versie 2.3.1 is een onderhoudsversie. Ze brengt geen nieuwe functies:
+
+- **Next.js 15.5.31.** Oudere versies van Next.js 15 hebben bekende, ernstige lekken. Werk daarom snel bij.
+- **Strengere regels** voor wat cursisten insturen. Een exit ticket komt alleen nog bij een exit ticket dat bestaat, een quizresultaat alleen bij een quiz of leestekst, en beide blijven klein. Herhalingen en de stand van een Woordrace bewaart alleen wie bij jouw school een rol heeft.
+- **Woordtrainer, Typen:** alleen het gevraagde woord telt nog als juist, niet de betekenis die op het scherm staat.
+
+De volgorde maakt deze keer niet uit: de vorige app werkt met de nieuwe regels en omgekeerd.
+
+1. **Rol de regels uit:**
+
+   ```bash
+   npx firebase deploy --only firestore:rules
+   ```
+
+2. **Rol de nieuwe app uit** (zie stap 5). Draai je zonder Docker, doe dan eerst `npm ci`.
+
+Er is geen script nodig: bestaand materiaal blijft zoals het is.
