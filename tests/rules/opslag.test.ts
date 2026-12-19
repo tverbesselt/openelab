@@ -69,6 +69,9 @@ const CODE = "123456";
 
 const eenOefening = (id: string, extra: Record<string, unknown> = {}) =>
   ({ ...oefening({ shareCode: `OEF${id.toUpperCase()}`, ...extra }), id }) as unknown as Exercise;
+/** Een exit ticket: alleen daar kan een cursist antwoorden insturen. */
+const eenTicket = (id: string, extra: Record<string, unknown> = {}) =>
+  eenOefening(id, { type: "exitticket", content: { exitTicketPrompts: ["Wat ging goed?"] }, ...extra });
 const eenMap = (id: string, extra: Record<string, unknown> = {}) =>
   ({ ...lesmap({ shareCode: `MAP${id.toUpperCase()}`, ...extra }), id }) as unknown as Lesmap;
 const eenSessie = (extra: Record<string, unknown> = {}) => sessie(extra) as unknown as LiveSessie;
@@ -118,7 +121,7 @@ describe("materiaal", () => {
     await leraar.herstelOefening("a");
     expect((await leraar.zichtbareOefeningen(LERAAR)).map((ex) => ex.id).sort()).toEqual(["a", "b"]);
 
-    await cursist.stuurInzending("a", ["Goed"]);
+    await cursist.stuurQuizresultaat("a", ["q1"], 5);
     await leraar.wisOefening("a");
     expect(await cursist.viaCode("OEFA")).toBeNull();
     expect(await cursist.oefening("a")).toBeNull();
@@ -128,7 +131,7 @@ describe("materiaal", () => {
   it("een beheerder verbetert, neemt over en verwijdert gedeeld materiaal van een collega", async () => {
     await maakBeheerder(omgeving);
     const leraar = als("leraar");
-    await leraar.maakOefeningen([eenOefening("a"), eenOefening("p", { visibility: "prive" })]);
+    await leraar.maakOefeningen([eenTicket("a"), eenOefening("p", { visibility: "prive" })]);
     await als("anoniem").stuurInzending("a", ["Goed"]);
     const beheerder = als("beheerder");
 
@@ -173,15 +176,15 @@ describe("materiaal", () => {
 
   it("de maker wist wat cursisten instuurden", async () => {
     const leraar = als("leraar");
-    await leraar.maakOefeningen([eenOefening("a")]);
+    await leraar.maakOefeningen([eenOefening("a"), eenTicket("t")]);
     const cursist = als("anoniem");
-    await cursist.stuurInzending("a", ["Goed"]);
+    await cursist.stuurInzending("t", ["Goed"]);
     await cursist.stuurQuizresultaat("a", ["q1"], 5);
 
-    await expect(als("collega").wisInzendingen("a")).rejects.toThrow();
-    await leraar.wisInzendingen("a");
+    await expect(als("collega").wisInzendingen("t")).rejects.toThrow();
+    await leraar.wisInzendingen("t");
     await leraar.wisQuizresultaten("a");
-    expect(await leraar.inzendingen("a")).toEqual([]);
+    expect(await leraar.inzendingen("t")).toEqual([]);
     expect(await leraar.quizresultaten("a")).toEqual([]);
   });
 
@@ -219,18 +222,22 @@ describe("materiaal", () => {
 
   it("exit tickets en quizresultaten: een cursist stuurt in, de maker leest", async () => {
     const leraar = als("leraar");
-    await leraar.maakOefeningen([eenOefening("a")]);
+    await leraar.maakOefeningen([eenOefening("a"), eenTicket("t")]);
 
     const cursist = als("anoniem");
-    await cursist.stuurInzending("a", ["Goed", "Minder"]);
-    await cursist.stuurInzending("a", ["Prima"]);
+    await cursist.stuurInzending("t", ["Goed", "Minder"]);
+    await cursist.stuurInzending("t", ["Prima"]);
     await cursist.stuurQuizresultaat("a", ["q1"], 5);
+    // Bij een andere werkvorm, of bij een oefening die niet bestaat, komt niets terecht.
+    await expect(cursist.stuurInzending("a", ["Goed"])).rejects.toThrow();
+    await expect(cursist.stuurQuizresultaat("t", ["q1"], 5)).rejects.toThrow();
+    await expect(cursist.stuurInzending("bestaat-niet", ["Goed"])).rejects.toThrow();
 
-    const inzendingen = await leraar.inzendingen("a");
+    const inzendingen = await leraar.inzendingen("t");
     expect(inzendingen).toHaveLength(2);
     expect(new Set(inzendingen.map((i) => i.id)).size).toBe(2);
     expect(await leraar.quizresultaten("a")).toMatchObject([{ foutVragen: ["q1"], aantalVragen: 5 }]);
-    await expect(cursist.inzendingen("a")).rejects.toThrow();
+    await expect(cursist.inzendingen("t")).rejects.toThrow();
   });
 
   it("gespreid herhalen blijft van de cursist zelf", async () => {

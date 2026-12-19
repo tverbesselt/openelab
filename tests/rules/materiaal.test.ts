@@ -3,6 +3,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import {
+  Bytes,
   collection,
   deleteDoc,
   deleteField,
@@ -162,37 +163,66 @@ describe("overzicht", () => {
 });
 
 describe("exit tickets en quizresultaten", () => {
+  const ticket = () =>
+    oefening({ type: "exitticket", category: "reflectie", content: { exitTicketPrompts: ["Wat ging goed?"] } });
+
   beforeEach(async () => {
-    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "oefeningen", "o1"), oefening()));
+    await metRegelsUit(omgeving, async (d) => {
+      await setDoc(doc(d, "oefeningen", "o1"), oefening());
+      await setDoc(doc(d, "oefeningen", "t1"), ticket());
+    });
   });
 
   it("iedereen stuurt een exit ticket in, alleen de maker leest ze", async () => {
     const inzending = { antwoorden: ["Goed", "Minder"], op: NU };
-    await assertSucceeds(setDoc(doc(db(omgeving, "anoniem"), "oefeningen/o1/inzendingen", "i1"), inzending));
-    await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), "oefeningen/o1/inzendingen")));
-    await assertFails(getDocs(collection(db(omgeving, "collega"), "oefeningen/o1/inzendingen")));
-    await assertFails(getDocs(collection(db(omgeving, "anoniem"), "oefeningen/o1/inzendingen")));
+    await assertSucceeds(setDoc(doc(db(omgeving, "anoniem"), "oefeningen/t1/inzendingen", "i1"), inzending));
+    await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), "oefeningen/t1/inzendingen")));
+    await assertFails(getDocs(collection(db(omgeving, "collega"), "oefeningen/t1/inzendingen")));
+    await assertFails(getDocs(collection(db(omgeving, "anoniem"), "oefeningen/t1/inzendingen")));
   });
 
   it("een inzending is beperkt in vorm en kan niet meer veranderen", async () => {
     const d = db(omgeving, "anoniem");
-    await assertFails(setDoc(doc(d, "oefeningen/o1/inzendingen", "i1"), { antwoorden: ["a"], op: NU, naam: "Jan" }));
+    await assertFails(setDoc(doc(d, "oefeningen/t1/inzendingen", "i1"), { antwoorden: ["a"], op: NU, naam: "Jan" }));
     await assertFails(
-      setDoc(doc(d, "oefeningen/o1/inzendingen", "i2"), { antwoorden: new Array(11).fill("a"), op: NU })
+      setDoc(doc(d, "oefeningen/t1/inzendingen", "i2"), { antwoorden: new Array(11).fill("a"), op: NU })
     );
-    await assertSucceeds(setDoc(doc(d, "oefeningen/o1/inzendingen", "i3"), { antwoorden: ["a"], op: NU }));
-    await assertFails(updateDoc(doc(d, "oefeningen/o1/inzendingen", "i3"), { antwoorden: ["b"] }));
+    await assertSucceeds(setDoc(doc(d, "oefeningen/t1/inzendingen", "i3"), { antwoorden: ["a"], op: NU }));
+    await assertFails(updateDoc(doc(d, "oefeningen/t1/inzendingen", "i3"), { antwoorden: ["b"] }));
   });
 
   it("alleen de maker wist wat cursisten instuurden, bijvoorbeeld voor een nieuwe groep", async () => {
     await metRegelsUit(omgeving, async (d) => {
-      await setDoc(doc(d, "oefeningen/o1/inzendingen", "i1"), { antwoorden: ["a"], op: NU });
+      await setDoc(doc(d, "oefeningen/t1/inzendingen", "i1"), { antwoorden: ["a"], op: NU });
       await setDoc(doc(d, "oefeningen/o1/resultaten", "r1"), { foutVragen: [], aantalVragen: 3, op: NU });
     });
-    await assertFails(deleteDoc(doc(db(omgeving, "anoniem"), "oefeningen/o1/inzendingen", "i1")));
+    await assertFails(deleteDoc(doc(db(omgeving, "anoniem"), "oefeningen/t1/inzendingen", "i1")));
     await assertFails(deleteDoc(doc(db(omgeving, "collega"), "oefeningen/o1/resultaten", "r1")));
-    await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), "oefeningen/o1/inzendingen", "i1")));
+    await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), "oefeningen/t1/inzendingen", "i1")));
     await assertSucceeds(deleteDoc(doc(db(omgeving, "leraar"), "oefeningen/o1/resultaten", "r1")));
+  });
+
+  it("een inzending hoort bij een exit ticket dat bestaat", async () => {
+    const d = db(omgeving, "anoniem");
+    const inzending = { antwoorden: ["Goed"], op: NU };
+    // Een verzonnen id, of een oefening van een andere werkvorm: daar komt niets terecht.
+    await assertFails(setDoc(doc(d, "oefeningen/bestaat-niet/inzendingen", "i1"), inzending));
+    await assertFails(setDoc(doc(d, "oefeningen/o1/inzendingen", "i1"), inzending));
+    await assertSucceeds(setDoc(doc(d, "oefeningen/t1/inzendingen", "i1"), inzending));
+  });
+
+  it("elk antwoord op een exit ticket is tekst van hoogstens 1000 tekens", async () => {
+    const d = db(omgeving, "anoniem");
+    const stuur = (id: string, antwoorden: unknown) =>
+      setDoc(doc(d, "oefeningen/t1/inzendingen", id), { antwoorden, op: NU });
+    await assertSucceeds(stuur("vol", new Array(10).fill("a".repeat(1000))));
+    await assertSucceeds(stuur("leeg", ["", ""]));
+    await assertSucceeds(stuur("geen", []));
+    await assertFails(stuur("lang", ["a".repeat(1001)]));
+    await assertFails(stuur("lang-achteraan", [...new Array(9).fill("a"), "a".repeat(1001)]));
+    await assertFails(stuur("getal", [5]));
+    await assertFails(stuur("genest", [{ groot: "a".repeat(5000) }]));
+    await assertFails(stuur("tekst", "a"));
   });
 
   it("de vorige versie van een oefening is er alleen voor wie ze beheert", async () => {
@@ -217,6 +247,27 @@ describe("exit tickets en quizresultaten", () => {
     await assertFails(setDoc(doc(d, "oefeningen/o1/resultaten", "r3"), { foutVragen: [], aantalVragen: 0, op: NU }));
     await assertSucceeds(getDocs(collection(db(omgeving, "leraar"), "oefeningen/o1/resultaten")));
     await assertFails(getDocs(collection(db(omgeving, "collega"), "oefeningen/o1/resultaten")));
+  });
+
+  it("een quizresultaat hoort bij een quiz of leestekst die bestaat, en blijft klein", async () => {
+    await metRegelsUit(omgeving, (d) => setDoc(doc(d, "oefeningen", "l1"), oefening({ type: "lezen" })));
+    const d = db(omgeving, "anoniem");
+    const resultaat = (foutVragen: unknown) => ({ foutVragen, aantalVragen: 5, op: NU });
+    await assertFails(setDoc(doc(d, "oefeningen/bestaat-niet/resultaten", "r1"), resultaat(["q1"])));
+    await assertFails(setDoc(doc(d, "oefeningen/t1/resultaten", "r1"), resultaat(["q1"])));
+    await assertSucceeds(setDoc(doc(d, "oefeningen/l1/resultaten", "r1"), resultaat(["q1"])));
+    // Honderd id's van honderd tekens: dat past nog.
+    await assertSucceeds(
+      setDoc(doc(d, "oefeningen/o1/resultaten", "vol"), resultaat(new Array(100).fill("q".repeat(100))))
+    );
+    await assertFails(setDoc(doc(d, "oefeningen/o1/resultaten", "groot"), resultaat(["q".repeat(10001)])));
+    // Iets anders dan tekst kan er niet groot in: een kaart of bytes weigert join().
+    await assertFails(
+      setDoc(doc(d, "oefeningen/o1/resultaten", "genest"), resultaat([{ groot: "q".repeat(5000) }]))
+    );
+    await assertFails(
+      setDoc(doc(d, "oefeningen/o1/resultaten", "bytes"), resultaat([Bytes.fromUint8Array(new Uint8Array(5000))]))
+    );
   });
 });
 
@@ -477,6 +528,33 @@ describe("gespreid herhalen", () => {
     await assertFails(setDoc(doc(d, `herhalingen/${UID.cursist}/items`, "x"), { ...item, doos: 6 }));
     await assertFails(setDoc(doc(d, `herhalingen/${UID.cursist}/items`, "y"), { ...item, extra: true }));
   });
+
+  it("alleen wie hier een rol heeft, bewaart herhalingen; lezen en wissen blijft kunnen", async () => {
+    const pad = `herhalingen/${UID.buitenstaander}/items`;
+    const buiten = db(omgeving, "buitenstaander");
+    await assertFails(setDoc(doc(buiten, pad, "o1_k1"), item));
+    await assertSucceeds(getDocs(collection(buiten, pad)));
+    await assertSucceeds(deleteDoc(doc(buiten, pad, "o1_k1")));
+    // Een leraar oefent ook, met zijn eigen herhalingen.
+    await assertSucceeds(setDoc(doc(db(omgeving, "leraar"), `herhalingen/${UID.leraar}/items`, "o1_k1"), item));
+  });
+
+  it("het id in een herhaling blijft kort", async () => {
+    const d = db(omgeving, "cursist");
+    const pad = `herhalingen/${UID.cursist}/items`;
+    await assertSucceeds(setDoc(doc(d, pad, "kort"), { ...item, id: "a".repeat(220) }));
+    await assertFails(setDoc(doc(d, pad, "lang"), { ...item, id: "a".repeat(221) }));
+    await assertFails(setDoc(doc(d, pad, "getal"), { ...item, id: 5 }));
+  });
+
+  it("vierhonderd herhalingen in één keer bewaren blijft kunnen", async () => {
+    const d = db(omgeving, "cursist");
+    const samen = writeBatch(d);
+    for (let i = 0; i < 400; i++) {
+      samen.set(doc(d, `herhalingen/${UID.cursist}/items`, `o1_k${i}`), { ...item, id: `o1_k${i}`, kaartId: `k${i}` });
+    }
+    await assertSucceeds(samen.commit());
+  });
 });
 
 describe("de voortgang in een Woordrace", () => {
@@ -509,6 +587,31 @@ describe("de voortgang in een Woordrace", () => {
     const woorden = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`rw-${i}`, 1]));
     await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), { ...stand, stand: woorden(300) }));
     await assertFails(setDoc(doc(eigen, pad, "race-1"), { ...stand, stand: woorden(301) }));
+  });
+
+  it("in de stand staan alleen treden: kleine gehele getallen onder korte id's", async () => {
+    const eigen = db(omgeving, "cursist");
+    const met = (waarden: Record<string, unknown>) => ({ ...stand, stand: waarden });
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": 0, "rw-2": 3 })));
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), met({})));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": "a".repeat(5000) })));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": { diep: "a".repeat(5000) } })));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": 10 })));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": -1 })));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met({ "rw-1": 1.5 })));
+    // Driehonderd id's van honderd tekens passen; veel langere niet.
+    const lang = (tekens: number) =>
+      Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`${i}`.padStart(tekens, "w"), 1]));
+    await assertSucceeds(setDoc(doc(eigen, pad, "race-1"), met(lang(100))));
+    await assertFails(setDoc(doc(eigen, pad, "race-1"), met(lang(101))));
+  });
+
+  it("alleen wie hier een rol heeft, bewaart een stand", async () => {
+    const buiten = db(omgeving, "buitenstaander");
+    const eigenPad = `racevoortgang/${UID.buitenstaander}/items`;
+    await assertFails(setDoc(doc(buiten, eigenPad, "race-1"), stand));
+    await assertSucceeds(getDoc(doc(buiten, eigenPad, "race-1")));
+    await assertSucceeds(setDoc(doc(db(omgeving, "leraar"), `racevoortgang/${UID.leraar}/items`, "race-1"), stand));
   });
 });
 
